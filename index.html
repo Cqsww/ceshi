@@ -1298,6 +1298,14 @@ input[type="color"]::-moz-color-swatch{border:0;border-radius:9px;}
 .st{font-size:14px;letter-spacing:2px;font-weight:600;margin-bottom:14px;}
 .sheet .ta{min-height:110px;}
 .sheet .sel{max-width:none;width:100%;padding:12px 13px;border-radius:12px;margin-top:10px;text-align:left;}
+/* 批量添加下面的分组选择：一行，左边标题右边下拉 */
+.bt-grp{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:10px;}
+.bt-grp-lb{font-size:13px;letter-spacing:.4px;color:var(--sub);flex:0 0 auto;}
+.sheet .bt-grp-sel{flex:1 1 auto;width:auto;max-width:none;margin-top:0;padding:10px 12px;border-radius:11px;
+  font-size:13.5px;text-align:right;-webkit-appearance:none;appearance:none;
+  background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);
+  background-position:calc(100% - 15px) 50%,calc(100% - 10px) 50%;
+  background-size:5px 5px,5px 5px;background-repeat:no-repeat;padding-right:30px;}
 .sheet .inp.full{margin-top:10px;}
 .sheet-acts{display:flex;gap:10px;margin-top:18px;}
 .sheet-acts .btn{flex:1;}
@@ -5367,13 +5375,17 @@ function openCardSheet(text,card){
   });
 }
 function openBatchSheet(){
+  const names=['未分组'].concat((S.groups||[]).map(g=>g.name).filter(n=>n&&n!=='未分组'));
+  const opts=names.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('');
   openSheet(`
     <div class="st">批量添加</div>
     <textarea class="ta" id="btText" style="min-height:200px" placeholder="【分组】&#10;每行一条"></textarea>
+    <div class="bt-grp"><span class="bt-grp-lb">分组选择</span>
+      <select class="sel bt-grp-sel" id="btGroup" aria-label="分组选择">${opts}</select></div>
     <div class="sheet-acts"><button class="btn ghost" data-close>取消</button><button class="btn" id="btOk">添加</button></div>
   `,()=>{
     $('#btOk').addEventListener('click',()=>{
-      const items=parseCardTxt($('#btText').value);
+      const items=parseCardTxt($('#btText').value, $('#btGroup')?$('#btGroup').value:'');
       if(!items.length){ toast('没有内容'); return; }
       const n=addCards(items);
       const dd=dedupeCards();
@@ -5381,8 +5393,8 @@ function openBatchSheet(){
     });
   });
 }
-function parseCardTxt(txt){
-  const out=[]; let cur='未分组';
+function parseCardTxt(txt,defGroup){
+  const out=[]; let cur=(defGroup&&String(defGroup).trim())||'未分组';
   String(txt).split(/\r?\n/).forEach(raw=>{
     const line=raw.trim();
     if(!line) return;
@@ -7241,59 +7253,26 @@ function syncViewportH(force){
 /* ---- 键盘让位 ----
    位移量一律按「还没上推时的底边」推算：把已经推上去的量加回去再比。
    原来直接拿推完之后的坐标再比一次，于是「量自己→再上推→再量自己」，
-   一次点击就抖好几下，这就是频繁跳屏的根。
-
-   安卓端的坑（本次修复）：
-   1) 安卓 Chrome 走 interactive-widget=resizes-content，键盘弹起时布局视口会被直接压矮，
-      window.innerHeight 只剩键盘上方那一条。上推量如果按它算上限，会被夹得过小，
-      输入条就有一截留在键盘底下——「键盘弹出不全」。
-   2) 安卓内核在聚焦时还会把 overflow:hidden 的 #root 也滚一段去露出输入框，
-      这段滚动和 translateY 叠加，输入条就浮到键盘上方——「输入框和键盘不对齐」。
-   3) 部分安卓内核 visualViewport 不更新甚至不存在，只认它会完全不让位。 */
+   一次点击就抖好几下，这就是频繁跳屏的根。 */
 let kbCur=0, kbRaf=0, kbFreeze=0;
 function needLift(){
   const ae=document.activeElement;
   if(!ae || !/^(INPUT|TEXTAREA)$/.test(ae.tagName)) return false;
+  /* 弹层里的输入框由弹层自己让位（弹层跟着页面一起动即可，不额外推） */
   if(ae.closest&&(ae.closest('#mask')||ae.closest('.imask')||ae.closest('.ckv-mask')||ae.closest('.ckb-mask'))) return false;
-  if(currentApp!=='chat') return false;
-  return !!document.querySelector('#app-chat .composer');
-}
-/* 无键盘时的整屏高度：页面高度被 --vph 锁住，永远拿这个当基准，不采信被键盘压矮的 innerHeight */
-function kbBase(){
-  const b=vphMax||vphSet||0;
-  if(b>220) return b;
-  return Math.max(Math.round(document.documentElement.clientHeight||0),
-                  Math.round(window.innerHeight||0),480);
-}
-/* 真实可见区域的底边（布局视口坐标）：innerHeight / visualViewport / clientHeight 谁被压矮就跟谁，
-   这样 resizes-content、resizes-visual、以及只有 innerHeight 变化的老内核都能算准 */
-function visibleBottom(){
-  let v=1e9;
-  const vv=window.visualViewport;
-  if(vv && vv.height>0) v=Math.min(v, vv.height+(vv.offsetTop||0));
-  if(window.innerHeight>0) v=Math.min(v, window.innerHeight);
-  if(document.documentElement.clientHeight>0) v=Math.min(v, document.documentElement.clientHeight);
-  if(v>=1e9) v=window.innerHeight||900;
-  return v;
-}
-/* 安卓会把 overflow:hidden 的容器滚一段去「露出输入框」，和位移叠加就会错位，测量前先归零 */
-function kbResetScroll(){
-  const rt=document.getElementById('root');
-  if(rt&&(rt.scrollTop||rt.scrollLeft)){ rt.scrollTop=0; rt.scrollLeft=0; }
-  const se=document.scrollingElement||document.documentElement;
-  if(se&&(se.scrollTop||se.scrollLeft)){ se.scrollTop=0; se.scrollLeft=0; }
-  if(document.body&&document.body.scrollTop) document.body.scrollTop=0;
+  return true;
 }
 function setKbPx(px){
   px=Math.round(px)||0;
-  if(px<10) px=0;
+  if(px<12) px=0;
+  /* 上限按"没键盘时的整屏高度"来，不用 innerHeight*0.62：
+     安卓 resizes-content 下键盘一弹 innerHeight 就被压矮，用它当上限会把位移算小，输入条就有一截留在键盘下面 */
   if(px>0){
-    /* 上限按「无键盘整屏高度」算：安卓 resizes-content 下 innerHeight 已被压矮，
-       用它当上限会把上推量夹小，输入条就露不全 */
-    const base=kbBase();
-    px=Math.min(px,Math.round(base*0.7),Math.max(140,base-180));
+    const fullH=Math.max(vphMax||0, Math.round(window.innerHeight||0),
+                        Math.round(document.documentElement.clientHeight||0), 480);
+    px=Math.min(px, Math.max(240, fullH-120));
   }
-  if(Math.abs(px-kbCur)<3) return;   /* 小于 3px 不动，杜绝来回抖 */
+  if(Math.abs(px-kbCur)<4) return;   /* 小于 4px 不动，杜绝来回抖 */
   kbCur=px;
   document.documentElement.style.setProperty('--kb',px+'px');
 }
@@ -7304,51 +7283,72 @@ function appliedKb(){
   const m=getComputedStyle(rt).transform;
   if(!m||m==='none') return 0;
   const g=/matrix\(([^)]+)\)/.exec(m);
-  if(g){
-    const p=g[1].split(',');
-    const y=Math.abs(parseFloat(p[5]));
-    return isFinite(y)?y:kbCur;
-  }
-  const g3=/matrix3d\(([^)]+)\)/.exec(m);
-  if(g3){
-    const p=g3[1].split(',');
-    const y=Math.abs(parseFloat(p[13]));
-    return isFinite(y)?y:kbCur;
-  }
-  return kbCur;
+  if(!g) return kbCur;
+  const p=g[1].split(',');
+  const y=Math.abs(parseFloat(p[5]));
+  return isFinite(y)?y:kbCur;
+}
+/* 可见区域的底边：三种内核谁被键盘压矮就跟谁，不再只信 visualViewport */
+function visibleBottom(){
+  const d=document.documentElement, vv=window.visualViewport;
+  let b=Math.round(window.innerHeight||0);
+  if(d&&d.clientHeight) b=Math.min(b,Math.round(d.clientHeight));
+  if(vv&&vv.height) b=Math.min(b,Math.round(vv.height+(vv.offsetTop||0)));
+  return b>0?b:Math.round(window.innerHeight||0);
+}
+/* 输入框所在的那条底栏（聊天输入栏、帖子回复栏、通话栏），没有就用输入框本身 */
+function liftTarget(ae){
+  if(!ae||!ae.closest) return ae;
+  return ae.closest('.composer')||ae.closest('.fd-bar')||ae.closest('.cu-bar')||ae.closest('.fu-bar')||ae;
+}
+function clearPageScroll(){
+  /* 安卓聚焦输入框时会把 overflow:hidden 的容器也滚一段去露输入框，这段滚动和 translateY 叠加就是错位 */
+  try{
+    const rt=document.getElementById('root');
+    if(rt){ if(rt.scrollTop) rt.scrollTop=0; if(rt.scrollLeft) rt.scrollLeft=0; }
+    const se=document.scrollingElement||document.documentElement;
+    if(se&&se.scrollTop) se.scrollTop=0;
+    if(document.body&&document.body.scrollTop) document.body.scrollTop=0;
+  }catch(e){}
 }
 function syncKeyboard(){
   if(Date.now()<kbFreeze) return;
-  kbResetScroll();
   if(!needLift()){ setKbPx(0); return; }
-  const rt=document.getElementById('root');
-  const box=document.querySelector('#app-chat .composer');
-  if(!box||!rt){ setKbPx(0); return; }
-  const lift=appliedKb();
+  clearPageScroll();
+  const ae=document.activeElement;
+  const box=liftTarget(ae);
+  if(!box){ setKbPx(0); return; }
   const r=box.getBoundingClientRect();
-  const rb=rt.getBoundingClientRect();
-  /* 把已经上推的量加回去 = 还没上推时的底边；输入条贴底，取两者中更靠下的那个 */
-  const baseBottom=Math.max(r.bottom+lift, rb.bottom+lift);
+  /* 位移量一律按"还没上推时的底边"算：把已经推上去的量加回来 */
+  const baseBottom=r.bottom+appliedKb();
   const over=Math.round(baseBottom-visibleBottom());
-  setKbPx(over>10?over:0);
+  setKbPx(over>8?over:0);
 }
 function kbTick(){
   if(kbRaf) return;
-  kbRaf=requestAnimationFrame(()=>{ kbRaf=0; syncKeyboard(); });
+  kbRaf=requestAnimationFrame(()=>{ kbRaf=0; applyKb(); });
 }
+/* 先纠滚动，再量尺寸：滚动量留着会把测量带偏 */
+function applyKb(){ clearPageScroll(); syncKeyboard(); }
+document.addEventListener('scroll',e=>{
+  const t=e.target;
+  if(t===document||t===document.documentElement||t===document.body) return;
+  if(t&&t.id==='root'){
+    if(t.scrollTop){ t.scrollTop=0; }
+    if(kbCur>0) kbTick();
+  }
+},true);
 function kbFocus(){
   kbOpen=true; kbFreeze=0;
-  kbResetScroll();
   syncKeyboard();
-  /* 安卓输入法上滑 + 候选栏展开要几百毫秒，补测一直补到 1.2s，收尾必须再量一次 */
-  [40,90,160,250,360,500,650,800,1000,1200].forEach(t=>setTimeout(kbTick,t));
+  /* 安卓输入法上滑 + 候选栏展开会持续改变可视高度，补测要铺满这 1.2s */
+  [60,140,260,420,640,900,1200].forEach(t=>setTimeout(kbTick,t));
 }
 function kbBlur(){
   kbOpen=false;
   kbFreeze=Date.now()+700;
   setKbPx(0);
-  kbResetScroll();
-  [120,420,900].forEach(t=>setTimeout(()=>{ if(!needLift()){ setKbPx(0); kbResetScroll(); syncViewportH(); } },t));
+  [120,420,900].forEach(t=>setTimeout(()=>{ if(!needLift()){ setKbPx(0); syncViewportH(); } },t));
 }
 /* 弹层打开时用：立刻归零并冻结一小会，避免键盘收起的动画里又被推上去 */
 function kbReset(){ kbOpen=false; kbFreeze=Date.now()+700; setKbPx(0); }
@@ -7367,11 +7367,6 @@ if(window.visualViewport){
   window.visualViewport.addEventListener('resize',()=>{ kbTick(); syncViewportH(); });
   window.visualViewport.addEventListener('scroll',kbTick);
 }
-/* 安卓内核有时在上面的补测都结束之后才去滚 #root 露出输入框，滚一次就纠一次 */
-document.addEventListener('scroll',e=>{
-  const t=e.target;
-  if(t&&t.id==='root'&&(t.scrollTop||t.scrollLeft)){ t.scrollTop=0; t.scrollLeft=0; kbTick(); }
-},true);
 
 function boot(){
   try{ (S.messages||[]).forEach(m=>{ if(m.role==='them'&&(m.ts||0)<=(S.lastReadAt||0)) m.read=true; }); }catch(e){}

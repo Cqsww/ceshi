@@ -18,7 +18,7 @@
 html,body{height:100%;margin:0;padding:0;overscroll-behavior:none;}
 html{background:#f2f2f5;}
 html[data-dark="1"]{background:#0b0b0d;}
-body{background:#0a0a0b;display:flex;align-items:center;justify-content:center;overflow:hidden;
+body{background:#0a0a0b;display:flex;align-items:flex-start;justify-content:center;overflow:hidden;
  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",sans-serif;}
 
 #root{
@@ -29,7 +29,7 @@ body{background:#0a0a0b;display:flex;align-items:center;justify-content:center;o
   --bMe:#141416; --cMe:#ffffff; --bThem:#ffffff; --cThem:#0e0e10;
   --glow:rgba(0,0,0,.05);
   --wall:none; --wallveil:rgba(242,242,245,.52); --bubline:#2b2b33;
-  position:relative;width:100%;max-width:430px;
+  position:relative;width:100%;max-width:none;
   height:100%;height:100dvh;
   overflow:hidden;
   background:var(--bg);color:var(--text);font-family:var(--font);
@@ -46,13 +46,14 @@ body{background:#0a0a0b;display:flex;align-items:center;justify-content:center;o
   html{background:#f2f2f5;} html[data-dark="1"]{background:#0b0b0d;}
   body{background:transparent;align-items:flex-start;}
 }
+/* 不再给页面任何高度上限：宽屏/平板/桌面也一样从顶部铺到底部 */
 @media(min-width:520px){
-  #root{height:min(880px,calc(100dvh - 28px));max-width:402px;border-radius:42px;
-    box-shadow:0 40px 110px rgba(0,0,0,.75),0 0 0 1px rgba(255,255,255,.09);}
+  body{background:transparent;}
 }
 
 /* 用真实可视高度撑满页面，键盘弹出时整页上移贴住键盘 */
-#root{height:var(--vph,100dvh);transform:translateY(calc(var(--kb,0px) * -1));
+#root{height:var(--vph,100dvh);min-height:var(--vph,100dvh);
+  transform:translateY(calc(var(--kb,0px) * -1));
   transition:background .35s,color .35s,transform .18s cubic-bezier(.22,.61,.36,1);}
 
 /* 顶部实心条：盖住安全区，杜绝半透/模糊/阴影 */
@@ -1298,14 +1299,6 @@ input[type="color"]::-moz-color-swatch{border:0;border-radius:9px;}
 .st{font-size:14px;letter-spacing:2px;font-weight:600;margin-bottom:14px;}
 .sheet .ta{min-height:110px;}
 .sheet .sel{max-width:none;width:100%;padding:12px 13px;border-radius:12px;margin-top:10px;text-align:left;}
-/* 批量添加下面的分组选择：一行，左边标题右边下拉 */
-.bt-grp{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:10px;}
-.bt-grp-lb{font-size:13px;letter-spacing:.4px;color:var(--sub);flex:0 0 auto;}
-.sheet .bt-grp-sel{flex:1 1 auto;width:auto;max-width:none;margin-top:0;padding:10px 12px;border-radius:11px;
-  font-size:13.5px;text-align:right;-webkit-appearance:none;appearance:none;
-  background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);
-  background-position:calc(100% - 15px) 50%,calc(100% - 10px) 50%;
-  background-size:5px 5px,5px 5px;background-repeat:no-repeat;padding-right:30px;}
 .sheet .inp.full{margin-top:10px;}
 .sheet-acts{display:flex;gap:10px;margin-top:18px;}
 .sheet-acts .btn{flex:1;}
@@ -5375,17 +5368,13 @@ function openCardSheet(text,card){
   });
 }
 function openBatchSheet(){
-  const names=['未分组'].concat((S.groups||[]).map(g=>g.name).filter(n=>n&&n!=='未分组'));
-  const opts=names.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('');
   openSheet(`
     <div class="st">批量添加</div>
     <textarea class="ta" id="btText" style="min-height:200px" placeholder="【分组】&#10;每行一条"></textarea>
-    <div class="bt-grp"><span class="bt-grp-lb">分组选择</span>
-      <select class="sel bt-grp-sel" id="btGroup" aria-label="分组选择">${opts}</select></div>
     <div class="sheet-acts"><button class="btn ghost" data-close>取消</button><button class="btn" id="btOk">添加</button></div>
   `,()=>{
     $('#btOk').addEventListener('click',()=>{
-      const items=parseCardTxt($('#btText').value, $('#btGroup')?$('#btGroup').value:'');
+      const items=parseCardTxt($('#btText').value);
       if(!items.length){ toast('没有内容'); return; }
       const n=addCards(items);
       const dd=dedupeCards();
@@ -5393,8 +5382,8 @@ function openBatchSheet(){
     });
   });
 }
-function parseCardTxt(txt,defGroup){
-  const out=[]; let cur=(defGroup&&String(defGroup).trim())||'未分组';
+function parseCardTxt(txt){
+  const out=[]; let cur='未分组';
   String(txt).split(/\r?\n/).forEach(raw=>{
     const line=raw.trim();
     if(!line) return;
@@ -7258,20 +7247,14 @@ let kbCur=0, kbRaf=0, kbFreeze=0;
 function needLift(){
   const ae=document.activeElement;
   if(!ae || !/^(INPUT|TEXTAREA)$/.test(ae.tagName)) return false;
-  /* 弹层里的输入框由弹层自己让位（弹层跟着页面一起动即可，不额外推） */
   if(ae.closest&&(ae.closest('#mask')||ae.closest('.imask')||ae.closest('.ckv-mask')||ae.closest('.ckb-mask'))) return false;
-  return true;
+  if(currentApp!=='chat') return false;
+  return !!document.querySelector('#app-chat .composer');
 }
 function setKbPx(px){
   px=Math.round(px)||0;
   if(px<12) px=0;
-  /* 上限按"没键盘时的整屏高度"来，不用 innerHeight*0.62：
-     安卓 resizes-content 下键盘一弹 innerHeight 就被压矮，用它当上限会把位移算小，输入条就有一截留在键盘下面 */
-  if(px>0){
-    const fullH=Math.max(vphMax||0, Math.round(window.innerHeight||0),
-                        Math.round(document.documentElement.clientHeight||0), 480);
-    px=Math.min(px, Math.max(240, fullH-120));
-  }
+  if(px>0) px=Math.min(px,Math.round((window.innerHeight||900)*0.62));
   if(Math.abs(px-kbCur)<4) return;   /* 小于 4px 不动，杜绝来回抖 */
   kbCur=px;
   document.documentElement.style.setProperty('--kb',px+'px');
@@ -7288,61 +7271,26 @@ function appliedKb(){
   const y=Math.abs(parseFloat(p[5]));
   return isFinite(y)?y:kbCur;
 }
-/* 可见区域的底边：三种内核谁被键盘压矮就跟谁，不再只信 visualViewport */
-function visibleBottom(){
-  const d=document.documentElement, vv=window.visualViewport;
-  let b=Math.round(window.innerHeight||0);
-  if(d&&d.clientHeight) b=Math.min(b,Math.round(d.clientHeight));
-  if(vv&&vv.height) b=Math.min(b,Math.round(vv.height+(vv.offsetTop||0)));
-  return b>0?b:Math.round(window.innerHeight||0);
-}
-/* 输入框所在的那条底栏（聊天输入栏、帖子回复栏、通话栏），没有就用输入框本身 */
-function liftTarget(ae){
-  if(!ae||!ae.closest) return ae;
-  return ae.closest('.composer')||ae.closest('.fd-bar')||ae.closest('.cu-bar')||ae.closest('.fu-bar')||ae;
-}
-function clearPageScroll(){
-  /* 安卓聚焦输入框时会把 overflow:hidden 的容器也滚一段去露输入框，这段滚动和 translateY 叠加就是错位 */
-  try{
-    const rt=document.getElementById('root');
-    if(rt){ if(rt.scrollTop) rt.scrollTop=0; if(rt.scrollLeft) rt.scrollLeft=0; }
-    const se=document.scrollingElement||document.documentElement;
-    if(se&&se.scrollTop) se.scrollTop=0;
-    if(document.body&&document.body.scrollTop) document.body.scrollTop=0;
-  }catch(e){}
-}
 function syncKeyboard(){
   if(Date.now()<kbFreeze) return;
-  if(!needLift()){ setKbPx(0); return; }
-  clearPageScroll();
-  const ae=document.activeElement;
-  const box=liftTarget(ae);
+  const vv=window.visualViewport;
+  if(!vv || !needLift()){ setKbPx(0); return; }
+  const box=document.querySelector('#app-chat .composer');
   if(!box){ setKbPx(0); return; }
   const r=box.getBoundingClientRect();
-  /* 位移量一律按"还没上推时的底边"算：把已经推上去的量加回来 */
   const baseBottom=r.bottom+appliedKb();
-  const over=Math.round(baseBottom-visibleBottom());
-  setKbPx(over>8?over:0);
+  const visibleBottom=(vv.height||0)+(vv.offsetTop||0);
+  const over=Math.round(baseBottom-visibleBottom);
+  setKbPx(over>12?over:0);
 }
 function kbTick(){
   if(kbRaf) return;
-  kbRaf=requestAnimationFrame(()=>{ kbRaf=0; applyKb(); });
+  kbRaf=requestAnimationFrame(()=>{ kbRaf=0; syncKeyboard(); });
 }
-/* 先纠滚动，再量尺寸：滚动量留着会把测量带偏 */
-function applyKb(){ clearPageScroll(); syncKeyboard(); }
-document.addEventListener('scroll',e=>{
-  const t=e.target;
-  if(t===document||t===document.documentElement||t===document.body) return;
-  if(t&&t.id==='root'){
-    if(t.scrollTop){ t.scrollTop=0; }
-    if(kbCur>0) kbTick();
-  }
-},true);
 function kbFocus(){
   kbOpen=true; kbFreeze=0;
   syncKeyboard();
-  /* 安卓输入法上滑 + 候选栏展开会持续改变可视高度，补测要铺满这 1.2s */
-  [60,140,260,420,640,900,1200].forEach(t=>setTimeout(kbTick,t));
+  [60,140,260,420,640].forEach(t=>setTimeout(kbTick,t));
 }
 function kbBlur(){
   kbOpen=false;
@@ -7360,21 +7308,6 @@ document.addEventListener('focusout',e=>{
   if(!e.target||!/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(()=>{ if(!needLift()) kbBlur(); },0);
 });
-/* 兜底：iOS 点键盘右上角 ✔ 收起键盘时，不一定给 resize/blur，
-   上推量留在原地，页面就一直比屏幕高出去一截，底部露出空白框。
-   这里每 240ms 对一次账：可见高度已经回到整屏就立刻归零并复位页面高度。 */
-function kbWatchdog(){
-  try{
-    if(document.visibilityState==='hidden') return;
-    if(kbCur<=0){ if(vphMax&&vphSet!==vphMax) syncViewportH(true); return; }
-    const fullH=Math.max(vphMax||0, Math.round(window.innerHeight||0),
-                        Math.round(document.documentElement.clientHeight||0));
-    const vb=visibleBottom();
-    if(fullH>0 && vb>=fullH-40){ setKbPx(0); syncViewportH(true); }
-  }catch(e){}
-}
-if(window.__kbDog) clearInterval(window.__kbDog);
-window.__kbDog=setInterval(kbWatchdog,240);
 syncViewportH();
 window.addEventListener('resize',()=>{ kbTick(); syncViewportH(); });
 window.addEventListener('orientationchange',()=>setTimeout(()=>{ kbTick(); syncViewportH(); },120));

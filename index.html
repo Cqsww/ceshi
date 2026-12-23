@@ -5368,14 +5368,27 @@ function openCardSheet(text,card){
   });
 }
 function openBatchSheet(){
+  const names=allGroupNames();
   openSheet(`
     <div class="st">批量添加</div>
     <textarea class="ta" id="btText" style="min-height:200px" placeholder="【分组】&#10;每行一条"></textarea>
+    <select class="sel" id="btGroup">
+      <option value="">按内容里的【分组】自动分配</option>
+      ${names.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('')}
+      <option value="__new">＋ 新建分组</option>
+    </select>
+    <input class="inp full" id="btNew" placeholder="分组名称" style="display:none">
     <div class="sheet-acts"><button class="btn ghost" data-close>取消</button><button class="btn" id="btOk">添加</button></div>
   `,()=>{
+    $('#btGroup').addEventListener('change',e=>{
+      $('#btNew').style.display=e.target.value==='__new'?'block':'none';
+    });
     $('#btOk').addEventListener('click',()=>{
       const items=parseCardTxt($('#btText').value);
       if(!items.length){ toast('没有内容'); return; }
+      let g=$('#btGroup').value;
+      if(g==='__new') g=ensureGroup($('#btNew').value.trim()||'未分组');
+      if(g) items.forEach(it=>{ it.group=g; });
       const n=addCards(items);
       const dd=dedupeCards();
       closeSheet(); renderCards(); renderChips(); toast('添加 '+n+' 条'+(dd?('，去掉重复 '+dd+' 条'):''));

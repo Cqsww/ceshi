@@ -6882,77 +6882,164 @@ function notify(m){
   try{ new Notification(title,{body, silent:true, tag:'xinxia'}); }catch(e){}
 }
 /* ---------- 后台保活：屏幕常亮 + 30 分钟静音音频 + 系统通知 ---------- */
-let _kaAudio=null, _kaLock=null, _kaBoot=false, _kaCtx=null, _kaOsc=null, _kaGain=null, _kaWorker=null, _kaUrl='', _kaSilentUrl='', _kaGesture=false;
+let _kaAudio=null, _kaLock=null, _kaBoot=false, _kaCtx=null, _kaOsc=null, _kaGain=null, _kaWorker=null, _kaUrl='', _kaSilentUrl='', _kaGesture=false, _kaMsHooked=false;
+let _kaWatch=null, _kaRetry=0, _kaRetryT=null, _kaShort=false, _kaErr=0, _kaLastTick=0;
 const KA_SILENT_MIN=30;   /* 静音音频时长：30 分钟，循环播放 */
-/* 现造一段 30 分钟的静音 WAV（8kHz / 8bit 单声道，约 14MB，只在内存里，不进网页文件） */
+const KA_RATE=8000;       /* 8kHz / 8bit / 单声道，30 分钟约 14MB，纯内存生成不进网页文件 */
+const KA_ON=()=>!!(S&&S.settings&&S.settings.keepAlive);
+/* 现造一段 30 分钟的静音 WAV：分块塞进 Blob，避免一次性申请大 ArrayBuffer 失败；
+   8bit PCM 的 128 就是零电平，整段真静音；不设 muted（muted 音频在 iOS 后台不保活） */
+function kaWavParts(secs){
+  const bytes=KA_RATE*secs, head=new ArrayBuffer(44), v=new DataView(head);
+  const w=(o,s)=>{ for(let i=0;i<s.length;i++) v.setUint8(o+i,s.charCodeAt(i)); };
+  w(0,'RIFF'); v.setUint32(4,36+bytes,true); w(8,'WAVE'); w(12,'fmt ');
+  v.setUint32(16,16,true); v.setUint16(20,1,true); v.setUint16(22,1,true);
+  v.setUint32(24,KA_RATE,true); v.setUint32(28,KA_RATE,true);
+  v.setUint16(32,1,true); v.setUint16(34,8,true);
+  w(36,'data'); v.setUint32(40,bytes,true);
+  const parts=[head], CH=256*1024;
+  for(let left=bytes;left>0;left-=CH){
+    const n=Math.min(CH,left), c=new Uint8Array(n); c.fill(128); parts.push(c);
+  }
+  return parts;
+}
 function kaSilentUrl(){
   if(_kaSilentUrl) return _kaSilentUrl;
   try{
-    const rate=8000, secs=KA_SILENT_MIN*60, bytes=rate*secs;
-    const buf=new ArrayBuffer(44+bytes), v=new DataView(buf);
-    const w=(o,s)=>{ for(let i=0;i<s.length;i++) v.setUint8(o+i,s.charCodeAt(i)); };
-    w(0,'RIFF'); v.setUint32(4,36+bytes,true); w(8,'WAVE'); w(12,'fmt ');
-    v.setUint32(16,16,true); v.setUint16(20,1,true); v.setUint16(22,1,true);
-    v.setUint32(24,rate,true); v.setUint32(28,rate,true);
-    v.setUint16(32,1,true); v.setUint16(34,8,true);
-    w(36,'data'); v.setUint32(40,bytes,true);
-    new Uint8Array(buf,44).fill(128);   /* 8bit PCM 的静音电平 */
-    _kaSilentUrl=URL.createObjectURL(new Blob([buf],{type:'audio/wav'}));
-  }catch(e){ _kaSilentUrl=''; }
+    const secs=(_kaShort?5:KA_SILENT_MIN)*60;   /* 大 blob 播不动时降级 5 分钟，照样循环 */
+    _kaSilentUrl=URL.createObjectURL(new Blob(kaWavParts(secs),{type:'audio/wav'}));
+  }catch(e){
+    /* 大内存分配失败也不能给 0 长度音频（会立刻 ended），退到 1 秒循环 */
+    try{ _kaSilentUrl=URL.createObjectURL(new Blob(kaWavParts(1),{type:'audio/wav'})); }
+    catch(e2){ _kaSilentUrl=''; }
+  }
   return _kaSilentUrl;
 }
-function kaPlayAudio(){
-  if(!_kaAudio) return;
+/* 让锁屏/系统把它当成"正在播放的媒体"，后台不容易被回收 */
+function kaMediaSession(state){
   try{
-    const p=_kaAudio.play();
-    if(p&&p.catch) p.catch(()=>{});
+    if(!navigator.mediaSession) return;
+    navigator.mediaSession.playbackState=state||'none';
+    if(state==='playing'&&window.MediaMetadata&&!navigator.mediaSession.metadata){
+      navigator.mediaSession.metadata=new MediaMetadata({title:'Airs',artist:'后台保活',album:'Airs'});
+    }
+    if(state==='none') navigator.mediaSession.metadata=null;
+    if(!_kaMsHooked){
+      _kaMsHooked=true;
+      ['play','pause','stop'].forEach(act=>{
+        try{ navigator.mediaSession.setActionHandler(act,()=>{ if(KA_ON()) kaPlayAudio(); }); }catch(e){}
+      });
+    }
   }catch(e){}
+}
+function kaTick(){
+  const t=Date.now();
+  if(t-_kaLastTick<5000) return;
+  _kaLastTick=t;
+  try{ flushMissedActive(2); }catch(e){}
+}
+function kaScheduleRetry(){
+  if(!KA_ON()||_kaRetryT) return;
+  if(_kaRetry>=6) return;   /* 连败交给守护定时器慢慢拉，不空转 */
+  _kaRetry++;
+  const d=700*_kaRetry;
+  _kaRetryT=setTimeout(()=>{ _kaRetryT=null; kaPlayAudio(); },d);
+}
+function kaPlayAudio(){
+  const a=_kaAudio;
+  if(!a||!KA_ON()) return;
+  try{
+    /* 轻微 seek 能唤醒被系统挂起的媒体管线 */
+    if(a.paused&&isFinite(a.duration)&&a.duration>0){
+      try{ a.currentTime=Math.min(a.currentTime+0.001,a.duration-0.01); }catch(e){}
+    }
+    const p=a.play();
+    if(p&&p.then){
+      p.then(()=>{ _kaRetry=0; kaMediaSession('playing'); }).catch(kaScheduleRetry);
+    }
+  }catch(e){ kaScheduleRetry(); }
+}
+function kaMakeAudio(){
+  const a=document.createElement('audio');
+  a.id='kaSilentAudio';
+  a.style.cssText='position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;pointer-events:none;';
+  a.setAttribute('playsinline',''); a.setAttribute('webkit-playsinline',''); a.setAttribute('x5-playsinline','');
+  a.loop=true; a.volume=0.01; a.preload='auto'; a.autoplay=false; a.controls=false;
+  a.src=kaSilentUrl();
+  a.addEventListener('playing',()=>{ _kaRetry=0; _kaErr=0; kaMediaSession('playing'); });
+  a.addEventListener('pause',()=>{ if(KA_ON()) kaScheduleRetry(); });
+  a.addEventListener('ended',()=>{ if(!KA_ON()) return; try{ a.currentTime=0; }catch(e){} kaPlayAudio(); });
+  a.addEventListener('error',()=>{
+    if(!KA_ON()) return;
+    /* 先重新 load 同一段；仍失败再降级成 5 分钟短版，绝不让循环断掉 */
+    _kaErr++;
+    if(_kaErr>1&&!_kaShort){
+      _kaShort=true;
+      try{ URL.revokeObjectURL(_kaSilentUrl); }catch(e){}
+      _kaSilentUrl='';
+    }
+    try{ a.src=kaSilentUrl(); a.load(); }catch(e){}
+    setTimeout(kaPlayAudio,600);
+  });
+  a.addEventListener('timeupdate',()=>{
+    if(!KA_ON()) return;
+    /* 30 分钟到点前主动回头，loop 没接上也不留空档 */
+    try{ if(isFinite(a.duration)&&a.duration>2&&a.duration-a.currentTime<1.5) a.currentTime=0; }catch(e){}
+    kaTick();
+  });
+  document.body.appendChild(a);
+  return a;
 }
 /* 极低音量振荡器 + 30 分钟静音音频：让浏览器/系统认为页面一直在播声音，后台不被冻结 */
 function startKeepAliveAudio(){
+  if(!KA_ON()) return;
   try{
-    if(!_kaAudio){
-      const u=kaSilentUrl()||'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
-      _kaAudio=new Audio(u);
-      _kaAudio.loop=true; _kaAudio.volume=0.02;
-      _kaAudio.setAttribute('playsinline','');
-      _kaAudio.setAttribute('webkit-playsinline','');
-      _kaAudio.preload='auto';
-      /* 万一循环没接上，播完自动从头再来 */
-      _kaAudio.addEventListener('ended',kaPlayAudio);
+    if(!_kaAudio||!document.body.contains(_kaAudio)){
+      try{ if(_kaAudio&&_kaAudio.parentNode) _kaAudio.parentNode.removeChild(_kaAudio); }catch(e){}
+      _kaAudio=kaMakeAudio();
     }
     kaPlayAudio();
-    /* 手机端自动播放常被拦：等用户第一次碰屏幕再补一次 */
+    /* 手机端自动播放常被拦：等用户第一次碰屏幕再补一次（常驻，靠开关判断） */
     if(!_kaGesture){
       _kaGesture=true;
-      const unlock=()=>{ try{ if(S.settings&&S.settings.keepAlive) kaPlayAudio(); }catch(e){} };
-      document.addEventListener('pointerdown',unlock,{passive:true});
-      document.addEventListener('touchstart',unlock,{passive:true});
+      const unlock=()=>{
+        if(!KA_ON()) return;
+        kaPlayAudio();
+        try{ if(_kaCtx&&_kaCtx.state==='suspended') _kaCtx.resume(); }catch(e){}
+      };
+      ['pointerdown','touchstart','click','keydown'].forEach(ev=>
+        document.addEventListener(ev,unlock,{passive:true,capture:true}));
     }
   }catch(e){}
   try{
     if(!_kaCtx){ const AC=window.AudioContext||window.webkitAudioContext; if(AC) _kaCtx=new AC(); }
     if(_kaCtx){
-      if(_kaCtx.state==='suspended') _kaCtx.resume();
+      if(_kaCtx.state==='suspended') _kaCtx.resume().catch(()=>{});
       if(!_kaOsc){
         _kaOsc=_kaCtx.createOscillator();
         _kaGain=_kaCtx.createGain();
-        _kaGain.gain.value=0.0006;
+        _kaGain.gain.value=0.00001;   /* 38Hz + 近零增益 = 人耳完全听不见 */
         _kaOsc.frequency.value=38;
         _kaOsc.connect(_kaGain); _kaGain.connect(_kaCtx.destination);
         _kaOsc.start();
       }
+      _kaCtx.onstatechange=()=>{ if(KA_ON()&&_kaCtx.state==='suspended'){ try{ _kaCtx.resume(); }catch(e){} } };
     }
   }catch(e){}
+  kaMediaSession('playing');
 }
-/* 后台心跳：Worker 计时受节流影响更小，用来补发到点的消息 */
+/* 后台心跳：Worker 计时受节流影响更小，用来补发到点的消息 + 兜底拉回音频 */
 function startKeepAliveWorker(){
-  if(_kaWorker) return;
+  if(_kaWorker||!KA_ON()) return;
   try{
-    const code="setInterval(function(){postMessage(1)},1000);";
+    const code="var t=setInterval(function(){postMessage(1)},1000);onmessage=function(){if(!t)t=setInterval(function(){postMessage(1)},1000)};";
     _kaUrl=_kaUrl||URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
     _kaWorker=new Worker(_kaUrl);
-    _kaWorker.onmessage=()=>{ if(!S.settings.keepAlive) return; flushMissedActive(3); };
+    _kaWorker.onmessage=()=>{
+      if(!KA_ON()) return;
+      kaTick();
+      try{ if(!_kaAudio||_kaAudio.paused||_kaAudio.ended) kaPlayAudio(); }catch(e){}
+    };
     _kaWorker.onerror=()=>{ try{ _kaWorker.terminate(); }catch(e){} _kaWorker=null; };
   }catch(e){ _kaWorker=null; }
 }
@@ -6965,34 +7052,38 @@ function nativeKeepAlive(on){
   }catch(e){}
 }
 /* 守护进程：Worker 被杀 / 音频被暂停 / 屏幕锁被释放，都自动拉回来 */
-let _kaWatch=null;
+function kaEnsure(){
+  if(!KA_ON()){ stopKeepAlive(); return; }
+  try{
+    if(!_kaAudio||!document.body.contains(_kaAudio)) startKeepAliveAudio();
+    else if(_kaAudio.paused||_kaAudio.ended) kaPlayAudio();
+  }catch(e){}
+  if(!_kaWorker) startKeepAliveWorker();
+  try{ if(_kaCtx&&_kaCtx.state==='suspended') _kaCtx.resume(); }catch(e){}
+  if(!_kaLock&&document.visibilityState==='visible') requestWakeLock();
+  kaMediaSession('playing');
+  kaTick();
+}
 function startKeepAliveWatch(){
   if(_kaWatch) return;
-  _kaWatch=setInterval(()=>{
-    if(!S.settings.keepAlive){ stopKeepAlive(); return; }
-    if(!_kaWorker) startKeepAliveWorker();
-    try{
-      if(!_kaAudio) startKeepAliveAudio();
-      else if(_kaAudio.paused||_kaAudio.ended) kaPlayAudio();
-    }catch(e){}
-    try{ if(_kaCtx&&_kaCtx.state==='suspended') _kaCtx.resume(); }catch(e){}
-    if(!_kaLock&&document.visibilityState==='visible') requestWakeLock();
-    flushMissedActive(2);
-  },8000);
+  _kaWatch=setInterval(kaEnsure,4000);
 }
 async function toggleKeepAlive(silent){
-  const on=!!S.settings.keepAlive;
-  if(!on){ stopKeepAlive(); if(!silent) toast('已关闭后台保活'); return; }
-  if(window.AirsNative&&AirsNative.requestNotifPermission){
-    try{ AirsNative.requestNotifPermission(); }catch(e){}
-  }else if('Notification' in window && Notification.permission==='default'){
-    try{ await Notification.requestPermission(); }catch(e){}
-  }
-  nativeKeepAlive(true);
-  try{ await requestWakeLock(); }catch(e){}
+  if(!KA_ON()){ stopKeepAlive(); if(!silent) toast('已关闭后台保活'); return; }
+  /* 先抓住这次用户手势把 30 分钟静音音频播起来，权限/唤醒锁一律不阻塞它 */
   startKeepAliveAudio();
   startKeepAliveWorker();
   startKeepAliveWatch();
+  nativeKeepAlive(true);
+  requestWakeLock();
+  kaEnsure();
+  /* 权限申请不等待：开机自动恢复(silent)时不弹窗也不卡住保活 */
+  try{
+    if(window.AirsNative&&AirsNative.requestNotifPermission){ AirsNative.requestNotifPermission(); }
+    else if(!silent&&'Notification' in window&&Notification.permission==='default'){
+      const q=Notification.requestPermission(); if(q&&q.catch) q.catch(()=>{});
+    }
+  }catch(e){}
   flushMissedActive(15);
   if(!silent){
     const okNote=(window.AirsNative&&AirsNative.notify)||(('Notification' in window)&&Notification.permission==='granted');
@@ -7001,39 +7092,60 @@ async function toggleKeepAlive(silent){
 }
 async function requestWakeLock(){
   try{
+    if(_kaLock) return;
     if(navigator.wakeLock&&navigator.wakeLock.request&&document.visibilityState==='visible'){
-      _kaLock=await navigator.wakeLock.request('screen');
-      _kaLock.addEventListener('release',()=>{ _kaLock=null; });
+      const l=await navigator.wakeLock.request('screen');
+      _kaLock=l;
+      if(l&&l.addEventListener) l.addEventListener('release',()=>{ if(_kaLock===l) _kaLock=null; });
+      else if(l&&'onrelease' in l) l.onrelease=()=>{ if(_kaLock===l) _kaLock=null; };
     }
-  }catch(e){}
+  }catch(e){ _kaLock=null; }
 }
 function stopKeepAlive(){
   try{ if(_kaWatch){ clearInterval(_kaWatch); } }catch(e){}
   _kaWatch=null;
+  clearTimeout(_kaRetryT); _kaRetryT=null; _kaRetry=0; _kaErr=0;
   try{ if(_kaLock&&_kaLock.release) _kaLock.release(); }catch(e){}
   _kaLock=null;
-  try{ if(_kaAudio){ _kaAudio.pause(); } }catch(e){}
+  try{
+    if(_kaAudio){
+      _kaAudio.pause();
+      _kaAudio.removeAttribute('src'); _kaAudio.load();
+      if(_kaAudio.remove) _kaAudio.remove(); else if(_kaAudio.parentNode) _kaAudio.parentNode.removeChild(_kaAudio);
+    }
+  }catch(e){}
+  _kaAudio=null;
   try{ if(_kaOsc){ _kaOsc.stop(); _kaOsc.disconnect(); } }catch(e){}
   _kaOsc=null; _kaGain=null;
-  try{ if(_kaCtx&&_kaCtx.close) _kaCtx.close(); }catch(e){}
+  try{ if(_kaCtx){ _kaCtx.onstatechange=null; if(_kaCtx.close) _kaCtx.close(); } }catch(e){}
   _kaCtx=null;
   try{ if(_kaWorker){ _kaWorker.terminate(); } }catch(e){}
   _kaWorker=null;
   try{ if(_kaUrl){ URL.revokeObjectURL(_kaUrl); } }catch(e){}
   _kaUrl='';
+  try{ if(_kaSilentUrl){ URL.revokeObjectURL(_kaSilentUrl); } }catch(e){}
+  _kaSilentUrl=''; _kaShort=false;
+  kaMediaSession('none');
   nativeKeepAlive(false);
 }
 function onBackToForeground(){
-  if(S.settings.keepAlive){
+  if(KA_ON()){
     requestWakeLock(); startKeepAliveAudio(); startKeepAliveWorker(); startKeepAliveWatch(); nativeKeepAlive(true);
+    kaEnsure();
   }
   flushMissedActive(15);
 }
 document.addEventListener('visibilitychange',()=>{
   if(document.visibilityState==='visible') onBackToForeground();
+  else if(KA_ON()){ kaPlayAudio(); kaMediaSession('playing'); }  /* 切后台当刻再补一次 play */
 });
 window.addEventListener('focus',()=>onBackToForeground());
 window.addEventListener('pageshow',()=>onBackToForeground());
+window.addEventListener('online',()=>{ if(KA_ON()) kaEnsure(); });
+window.addEventListener('pagehide',()=>{ if(KA_ON()) kaPlayAudio(); });
+/* Page Lifecycle：系统冻结/恢复时立刻接上，不等下一个守护周期 */
+document.addEventListener('freeze',()=>{ if(KA_ON()) kaPlayAudio(); });
+document.addEventListener('resume',()=>{ if(KA_ON()) kaEnsure(); });
 let bnTimer=null;
 function showBanner(m){
   const bn=document.getElementById('banner');

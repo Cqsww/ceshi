@@ -559,6 +559,47 @@ input[type="color"]::-moz-color-swatch{border:0;border-radius:9px;}
 .invite .iv{font-size:14.5px;letter-spacing:.3px;margin-top:3px;}
 .invite .ist{font-size:10.5px;letter-spacing:.6px;opacity:.6;margin-top:3px;}
 .invite[data-ck-open]{cursor:pointer;-webkit-tap-highlight-color:transparent;}
+/* 分享卡片（小红书 / 抖音 / B站）：白底独立卡片，点开跳真实内容 */
+.msg .bubble:has(.sh-card){background:transparent;box-shadow:none;padding:0;white-space:normal;}
+.sh-card{width:266px;max-width:100%;background:var(--card);color:var(--text);border-radius:16px;overflow:hidden;
+  box-shadow:0 6px 20px rgba(0,0,0,.10),inset 0 0 0 1px var(--line);
+  cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .16s ease;}
+.sh-card:active{transform:scale(.985);}
+.sh-top{display:flex;gap:10px;padding:11px 12px;}
+.sh-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;justify-content:center;}
+.sh-tt{font-size:13.5px;line-height:1.45;letter-spacing:.2px;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+.sh-ds{font-size:11.5px;line-height:1.42;color:var(--sub);
+  display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;}
+.sh-au{font-size:10.5px;color:var(--sub);letter-spacing:.3px;opacity:.9;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.sh-cv{position:relative;width:58px;height:58px;flex:0 0 auto;border-radius:11px;
+  background:var(--field) center/cover no-repeat;display:grid;place-items:center;overflow:hidden;}
+.sh-cv img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;}
+.sh-cv .sh-ph{font-size:18px;opacity:.55;letter-spacing:0;}
+.sh-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:7px 12px;border-top:1px solid var(--line);background:rgba(127,127,127,.045);}
+.sh-pf{display:flex;align-items:center;gap:5px;font-size:10.5px;letter-spacing:.4px;color:var(--sub);}
+.sh-pf i{width:14px;height:14px;border-radius:4px;display:grid;place-items:center;font-style:normal;
+  font-size:8px;color:#fff;line-height:1;letter-spacing:0;}
+.sh-go{font-size:10.5px;letter-spacing:.4px;color:var(--sub);opacity:.85;}
+/* 分享面板 */
+.sh-inp{display:block;width:100%;min-height:76px;max-height:150px;resize:none;border:0;border-radius:13px;
+  background:var(--field);color:var(--text);font-family:inherit;font-size:13px;line-height:1.6;
+  padding:11px 12px;outline:none;}
+.sh-inp:focus{box-shadow:inset 0 0 0 1.4px var(--text);}
+.sh-st{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 2px 6px;}
+.sh-st b{font-weight:500;font-size:11.5px;letter-spacing:.8px;color:var(--sub);}
+.sh-st button{border:0;background:none;color:var(--sub);font-family:inherit;font-size:11.5px;
+  letter-spacing:.4px;padding:0;cursor:pointer;text-decoration:underline;text-underline-offset:3px;}
+.sh-hint{font-size:11px;color:var(--sub);line-height:1.65;padding:2px 2px 0;}
+.sh-edit{margin-top:9px;display:flex;flex-direction:column;gap:8px;}
+.sh-lb{font-size:10.5px;letter-spacing:.8px;color:var(--sub);padding-left:2px;}
+@media (max-width:360px){
+  .sh-top{gap:9px;padding:10px 11px;}
+  .sh-cv{width:52px;height:52px;}
+  .sh-tt{font-size:13px;}
+}
 .inv-acts{display:flex;gap:7px;margin-top:10px;}
 .inv-b{flex:1;border:0;border-radius:9px;padding:7px 10px;font-family:inherit;font-size:11.5px;
   letter-spacing:.4px;cursor:pointer;background:rgba(127,127,127,.16);color:inherit;}
@@ -1632,26 +1673,27 @@ input[type="color"]::-moz-color-swatch{border:0;border-radius:9px;}
 .dy-inv-top{flex:0 0 auto;display:flex;justify-content:flex-end;
   padding:calc(env(safe-area-inset-top) + 12px) 16px 0}
 .dy-inv-x{width:38px;height:38px;border:0;border-radius:50%;background:#f2f2f4;color:#333;
-  display:grid;place-items:center;font-size:20px;cursor:pointer}
-.dy-inv-body{flex:1;min-height:0;overflow-y:auto;padding:0 22px 16px;-webkit-overflow-scrolling:touch}
-.dy-inv-art{position:relative;height:210px;display:grid;place-items:center;margin:2px auto 4px}
-.dy-inv-art .dy-inv-flame{width:180px;height:180px}
+  display:grid;place-items:center;font-size:18px;cursor:pointer}
+.dy-inv-body{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;padding:0 22px 6px;-webkit-overflow-scrolling:touch}
+.dy-inv-body>*{flex:0 0 auto}
+.dy-inv-art{position:relative;height:150px;display:grid;place-items:center;margin:2px 0 2px}
+.dy-inv-art .dy-inv-flame{width:128px;height:128px}
 .dy-inv-art .dy-inv-flame svg,.dy-inv-art .dy-inv-flame img{width:100%;height:100%;object-fit:contain}
-.dy-inv-heart{position:absolute;font-size:19px;color:#ff5c72;top:38%}
+.dy-inv-heart{position:absolute;font-size:16px;color:#ff5c72;top:38%}
 .dy-inv-heart.l{left:9%}.dy-inv-heart.r{right:9%}
-.dy-inv-title{text-align:center;font-size:19px;font-weight:800;letter-spacing:.5px;line-height:1.45;margin:6px 0 12px}
-.dy-inv-sub{text-align:center;color:#8a8a90;font-size:12.5px;line-height:1.75;margin:0 auto 24px;max-width:340px}
+.dy-inv-title{text-align:center;font-size:17px;font-weight:800;letter-spacing:.5px;line-height:1.45;margin:4px 0 8px}
+.dy-inv-sub{text-align:center;color:#8a8a90;font-size:11.5px;line-height:1.7;margin:0 auto 12px;max-width:340px}
 .dy-inv-sub b{color:#fe2c55;font-weight:700}
-.dy-inv-types{display:grid;grid-template-columns:1fr 1fr;gap:8px;max-width:420px;margin:0 auto}
-.dy-inv-opt{min-height:68px;border:0;border-radius:16px;background:#f6f6f8;
+.dy-inv-types{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;margin:auto 0 0}
+.dy-inv-opt{min-height:72px;border:0;border-radius:16px;background:#f6f6f8;
   display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;
   font-family:inherit;font-size:16px;font-weight:700;color:#222;transition:.18s;padding:8px}
 .dy-inv-opt.on{background:var(--spk-bg);color:var(--spk-txt)}
 .dy-inv-opt svg,.dy-inv-opt .spk-ig{width:28px;height:28px;flex:0 0 auto;object-fit:contain}
 .dy-inv-opt:active{transform:scale(.96)}
-.dy-inv-foot{flex:0 0 auto;padding:10px 22px calc(18px + env(safe-area-inset-bottom))}
-.dy-inv-go{width:100%;height:54px;border:0;border-radius:14px;background:#ff3b5c;color:#fff;
-  font-family:inherit;font-size:15px;font-weight:700;letter-spacing:1px;cursor:pointer}
+.dy-inv-foot{flex:0 0 auto;padding:8px 22px calc(18px + env(safe-area-inset-bottom))}
+.dy-inv-go{width:100%;height:50px;border:0;border-radius:14px;background:#ff3b5c;color:#fff;
+  font-family:inherit;font-size:14px;font-weight:700;letter-spacing:1px;cursor:pointer}
 .dy-inv-go:active{opacity:.82}
 
 /* p3：聊天框里的火花卡片 */
@@ -3389,6 +3431,10 @@ function ensureChats(){
     S.chats=[{id:'ch_main',name:st.partnerName||'梦角',avatar:st.partnerAvatar||'',
       msgs:Array.isArray(S.messages)?S.messages:[]}];
     S.activeChat='ch_main';
+    /* 新用户：首个会话的火花也在这里定下基数 */
+    const c0=S.chats[0];
+    if(!c0.sparkSeeded){ c0.spark=1+Math.floor(Math.random()*365); c0.sparkDay=''; c0.sparkType=''; c0.sparkSeeded=1; }
+    st.sparkSplit=1;
     return;
   }
   S.chats.forEach((c,i)=>{
@@ -3399,6 +3445,41 @@ function ensureChats(){
     if(c.group&&(typeof c.name!=='string'||!c.name)) c.name='群聊';
     if(c.group&&!Array.isArray(c.memberIds)) c.memberIds=[];
   });
+  /* 火花按会话分桶：老存档把原来的全局火花留给第一个会话，其余会话各自随机 */
+  const gdy=(st.dy&&typeof st.dy==='object')?st.dy:null;
+  const moved=!!st.sparkSplit;
+  /* 旧版全局火花属于当时正在看的那个会话，没有就归第一个会话 */
+  const heir=(S.chats.find(c=>c.id===S.activeChat)||S.chats[0]||{}).id;
+  S.chats.forEach(c=>{
+    if(!c.sparkSeeded){
+      if(!moved&&c.id===heir&&gdy&&(gdy.sparkSeeded||gdy.spark)){
+        c.spark=Number(gdy.spark)||1;
+        c.sparkDay=typeof gdy.sparkDay==='string'?gdy.sparkDay:'';
+        c.sparkType=typeof gdy.sparkType==='string'?gdy.sparkType:'';
+      }else{
+        c.spark=dyRandSpark(S.chats.filter(x=>x!==c).map(x=>x.spark));
+        c.sparkDay='';
+        c.sparkType='';
+      }
+      c.sparkSeeded=1;
+    }
+    if(typeof c.spark!=='number'||!isFinite(c.spark)||c.spark<0) c.spark=dyRandSpark(S.chats.filter(x=>x!==c).map(x=>x.spark));
+    if(typeof c.sparkDay!=='string') c.sparkDay='';
+    if(typeof c.sparkType!=='string') c.sparkType='';
+  });
+  /* 旧版全局火花串通的存档：多个会话天数完全相同 → 只留第一个，其余各自重随机（一次性对账） */
+  if(!st.sparkDedup){
+    const seen={};
+    S.chats.forEach(c=>{
+      const k=String(c.spark);
+      if(seen[k]){
+        c.spark=dyRandSpark(S.chats.filter(x=>x!==c).map(x=>x.spark));
+        c.sparkDay=''; c.sparkType='';
+      }else seen[k]=1;
+    });
+    st.sparkDedup=1;
+  }
+  st.sparkSplit=1;
   if(!S.chats.some(c=>c.id===S.activeChat)) S.activeChat=S.chats[0].id;
   const cur=chatById(S.activeChat);
   if(cur){
@@ -3452,6 +3533,7 @@ function chatPreview(c){
   if(m.kind==='checkin') return '[查岗]';
   if(m.kind==='invite') return '[邀请]';
   if(m.kind==='call') return '[通话]';
+  if(m.kind==='share') return '[分享] '+(m.title||m.desc||'');
   const t=String(m.text||'').replace(/\s+/g,' ').trim();
   return t?t.slice(0,26):'[消息]';
 }
@@ -4064,6 +4146,7 @@ function msgBody(m){
       : '';
     return `<div class="invite"><div class="ii">${INV_ICON[m.inv]||INV_ICON.study}</div><div><div class="it">邀请 · ${mine?'发出':'收到'}</div><div class="iv">${esc(m.text)}</div><div class="ist">${tag}</div></div></div>${acts}`;
   }
+  if(k==='share') return shareCardHTML(m);
   if(k==='ckrep'){
     if(m.ckType==='ask') return `<div class="ckr ckr-ask"><div class="ckr-h"><span>查岗</span></div><div class="ckr-b">${esc(m.text||'')}</div></div>`;
     const t=m.ckType==='photo'?'照片报备':m.ckType==='refuse'?(m.label||'您已拒绝报备'):'文字报备';
@@ -4087,7 +4170,7 @@ function msgHTML(m,cont,noReply){
   const ava=mine?(st.myAvatar||''):(mem?mem.avatar:st.partnerAvatar);
   /* 卡片类消息（邀请 / 火花 / 转账 / 通话 / 选择 / 报备…）自成一块，
      不能因为紧跟在同一个人后面就被当成「续接」把头像藏掉 */
-  const cardMsg=!!({sparkInvite:1,sparkAccept:1,invite:1,transfer:1,gift:1,call:1,vcall:1,pick:1,ckrep:1})[m.kind];
+  const cardMsg=!!({sparkInvite:1,sparkAccept:1,invite:1,transfer:1,gift:1,call:1,vcall:1,pick:1,ckrep:1,share:1})[m.kind];
   const acts=`
     <button class="act" data-act="reply" title="回复"><svg viewBox="0 0 24 24"><path d="M9.5 6.5L4 12l5.5 5.5"/><path d="M4 12h9.2a6.3 6.3 0 0 1 6.3 6.3v.7"/></svg></button>
     <button class="act" data-act="copy" title="复制">${I.copy}</button>
@@ -4265,17 +4348,33 @@ function hydrateMedia(){
   });
 }
 let noBottomUntil=0;
+let bottomLockUntil=0, bottomLockTag=0;
 /* 是否已经贴在最底部（留一点余量，手指还没离屏也算贴底） */
 function chatAtBottom(w){
   w=w||$('#msgWrap');
   if(!w) return true;
   return w.scrollHeight-w.scrollTop-w.clientHeight<=120;
 }
+/* 进入聊天时明确要求「定位到最新消息」：短时间内持续贴底，
+   覆盖视图过渡、美化层换样式、异步图片撑高、节点搬家把 scrollTop 清零等情况 */
+function lockChatBottom(){
+  const w=$('#msgWrap'); if(!w) return;
+  const tag=++bottomLockTag;
+  bottomLockUntil=Date.now()+700;
+  const go=()=>{
+    if(tag!==bottomLockTag||Date.now()>bottomLockUntil) return;
+    w.scrollTop=w.scrollHeight;
+    requestAnimationFrame(go);
+  };
+  go();
+  requestAnimationFrame(go);
+}
 function scrollBottom(force){
   const w=$('#msgWrap');
   if(!w) return;
+  if(force){ lockChatBottom(); return; }   /* 明确定位：不受引用跳转的抑制影响 */
   if(Date.now()<noBottomUntil) return;
-  if(!force && !chatAtBottom(w)) return;   /* 用户在翻旧消息时不再被拽到底部 */
+  if(!chatAtBottom(w)) return;   /* 用户在翻旧消息时不再被拽到底部 */
   const go=()=>{ if(Date.now()<noBottomUntil) return; w.scrollTop=w.scrollHeight; };
   go();
   requestAnimationFrame(go);
@@ -4288,9 +4387,16 @@ let snapHold=0;
   if(!window.ResizeObserver||!list) return;
   new ResizeObserver(()=>{
     const v=$('#msgWrap');
-    if(!v||Date.now()<noBottomUntil||Date.now()<snapHold) return;
+    if(!v) return;
+    if(Date.now()<bottomLockUntil){ v.scrollTop=v.scrollHeight; return; }  /* 刚进聊天：内容变高也继续贴底 */
+    if(Date.now()<noBottomUntil||Date.now()<snapHold) return;
     if(v.scrollHeight-v.scrollTop-v.clientHeight<=160) v.scrollTop=v.scrollHeight;
   }).observe(list);
+})();
+/* 用户自己往上翻就立刻解锁，不和手指抢滚动 */
+(function(){
+  const w=$('#msgWrap'); if(!w) return;
+  ['wheel','touchmove'].forEach(ev=>w.addEventListener(ev,()=>{ bottomLockUntil=0; bottomLockTag++; },{passive:true}));
 })();
 
 /* 只有真的盯着聊天框，才算「已读」：在消息列表 / 聊天信息 / 转账详情等页面收到的消息保持未读 */
@@ -4544,6 +4650,444 @@ function settleTransfer(m,take){
   },randInt(1200,2600));
 }
 
+/* ---------- 分享卡片：小红书 / 抖音 / B站 ---------- */
+const SHARE_PF={
+  xhs:{k:'xhs',name:'小红书',color:'#ff2e4d',mark:'书'},
+  douyin:{k:'douyin',name:'抖音',color:'#141414',mark:'抖'},
+  bili:{k:'bili',name:'B站',color:'#fb7299',mark:'B'},
+  web:{k:'web',name:'链接',color:'#7a7a80',mark:'链'}
+};
+function sharePfOf(u){
+  let h='';
+  try{ h=(new URL(u)).hostname.toLowerCase(); }catch(e){ h=String(u||'').toLowerCase(); }
+  if(/xiaohongshu|xhslink/.test(h)) return SHARE_PF.xhs;
+  if(/douyin|iesdouyin|amemv/.test(h)) return SHARE_PF.douyin;
+  if(/bilibili|b23\.tv|hdslb/.test(h)) return SHARE_PF.bili;
+  return null;
+}
+/* 从「整段分享文案」里挑出链接：支持带表情/换行的口令，也支持裸 BV 号 */
+function shareUrlOf(text){
+  const s=String(text||'');
+  let u='';
+  const m=s.match(/https?:\/\/[^\s，。、“”"'’‘）)】\]\u4e00-\u9fa5]+/i);
+  if(m) u=m[0];
+  else{
+    const m2=s.match(/((?:v\.douyin\.com|b23\.tv|xhslink\.com)\/[A-Za-z0-9._~\-/?=&%]+)/i);
+    if(m2) u='https://'+m2[1];
+  }
+  if(!u){
+    const bv=s.match(/BV[0-9A-Za-z]{10}/);
+    if(bv) u='https://www.bilibili.com/video/'+bv[0];
+  }
+  if(!u) return '';
+  return u.replace(/[.,;:!?）)】\]]+$/,'');
+}
+function shareEnt(s){
+  return String(s==null?'':s)
+    .replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>')
+    .replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").replace(/&nbsp;/g,' ')
+    .replace(/&#(\d+);/g,(m,d)=>String.fromCharCode(+d));
+}
+function shareClean(s){
+  return shareEnt(String(s==null?'':s)).replace(/\\u([0-9a-fA-F]{4})/g,(m,h)=>String.fromCharCode(parseInt(h,16)))
+    .replace(/\s+/g,' ').replace(/^[\s·\-–—|]+/,'').replace(/[\s·\-–—|]+$/,'').trim();
+}
+function shareMeta(html){
+  const out={};
+  const tags=String(html||'').match(/<meta\b[^>]*>/gi)||[];
+  for(let i=0;i<tags.length;i++){
+    const tg=tags[i], at={};
+    const re=/([a-zA-Z:_-]+)\s*=\s*("([^"]*)"|'([^']*)')/g;
+    let m;
+    while((m=re.exec(tg))){ at[m[1].toLowerCase()]=(m[3]!==undefined?m[3]:m[4])||''; }
+    const key=(at.property||at.name||'').toLowerCase();
+    const val=shareEnt(at.content||'');
+    if(key&&val&&!out[key]) out[key]=val;
+  }
+  const tm=String(html||'').match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+  out.__title=tm?shareEnt(tm[1]).trim():'';
+  return out;
+}
+/* 兼容两种返回：正规网页 HTML，或阅读器给的 Markdown（Title: / Description:） */
+function sharePageInfo(text){
+  const t=String(text||'');
+  if(/<meta\b|<title[^>]*>|<html/i.test(t)){
+    const mt=shareMeta(t);
+    return {
+      title:shareClean(mt['og:title']||mt.__title||''),
+      cover:shareCoverRaw(mt['og:image']||''),
+      desc:shareClean(mt['og:description']||mt.description||''),
+      author:shareClean(mt.author||'')
+    };
+  }
+  const ti=t.match(/^\s*Title:\s*(.+)$/mi);
+  const de=t.match(/^\s*(?:Description|Abstract|摘要):\s*(.+)$/mi);
+  return {title:shareClean(ti?ti[1]:''),cover:'',desc:shareClean(de?de[1]:''),author:''};
+}
+/* 网络读不到时，先从分享文案本身猜标题/作者（小红书的【标题】、抖音的【xx的作品】） */
+function shareGuessFromText(raw){
+  const s=String(raw||'').replace(/https?:\/\/\S+/g,' ').replace(/\s+/g,' ');
+  let title='', author='';
+  const m=s.match(/【([\s\S]{2,80})】/);
+  if(m){
+    let t=shareClean(m[1].replace(/[【】]/g,' '))
+      .replace(/\s*[-–—|]\s*小红书.*$/,'')
+      .replace(/\s*[-–—|]\s*哔哩哔哩.*$/,'');
+    const a=t.match(/^(.{1,20}?)的(?:作品|笔记|视频)$/);
+    if(a){ author=shareClean(a[1]); }
+    else if(t&&!/^(视频|图文|笔记|直播|展开)$/.test(t)) title=t;
+  }
+  if(!author){
+    const a2=s.match(/看看(.{2,20}?)的作品/);
+    if(a2) author=shareClean(a2[1]);
+  }
+  return {title:title,author:author};
+}
+/* 封面：统一 https，CDN 图走一遍图床，避免防盗链导致白框 */
+function shareCoverRaw(u){
+  let s=String(u||'').trim();
+  if(!s) return '';
+  if(/^\/\//.test(s)) s='https:'+s;
+  else if(/^http:\/\//i.test(s)) s='https://'+s.slice(7);
+  return /^https?:\/\//i.test(s)?s:'';
+}
+function shareCoverAlt(u){
+  const s=shareCoverRaw(u);
+  if(!s) return '';
+  try{
+    const h=(new URL(s)).hostname;
+    if(/xhscdn|hdslb|byteimg|douyinpic|douyinstatic|snssdk|pstatp|ibyteimg|xiaohongshu/i.test(h)){
+      return 'https://wsrv.nl/?url='+encodeURIComponent(s.replace(/^https?:\/\//,''))+'&w=260&h=260&fit=cover&output=jpg';
+    }
+  }catch(e){}
+  return s;
+}
+function shareCardHTML(m){
+  const pf=SHARE_PF[m.pf]||SHARE_PF.web;
+  const title=shareClean(m.title)||shareClean(m.desc)||((SHARE_PF[m.pf]||SHARE_PF.web).name+'分享');
+  const desc=shareClean(m.desc);
+  const cover=shareCoverRaw(m.cover);
+  return `<div class="sh-card" data-share="${esc(m.id||'')}">
+    <div class="sh-top">
+      <div class="sh-main">
+        <div class="sh-tt">${esc(title)}</div>
+        ${desc&&desc!==title?`<div class="sh-ds">${esc(desc)}</div>`:''}
+        ${m.author?`<div class="sh-au">${esc(shareClean(m.author))}</div>`:''}
+      </div>
+      <div class="sh-cv"><span class="sh-ph">${pf.mark}</span>${cover?`<img src="${esc(cover)}" alt="" loading="lazy" data-fb="${esc(shareCoverAlt(cover))}" onerror="if(this.dataset.fb&&this.src!==this.dataset.fb){this.src=this.dataset.fb}else{this.remove()}">`:''}</div>
+    </div>
+    <div class="sh-foot">
+      <span class="sh-pf"><i style="background:${pf.color}">${pf.mark}</i>${esc(pf.name)}</span>
+      <span class="sh-go">点击查看 ›</span>
+    </div>
+  </div>`;
+}
+function openShareLink(url){
+  const u=String(url||'').trim();
+  if(!u) return;
+  try{
+    const a=document.createElement('a');
+    a.href=u; a.target='_blank'; a.rel='noopener noreferrer';
+    a.style.position='fixed'; a.style.left='-9999px';
+    document.body.appendChild(a); a.click();
+    setTimeout(()=>{ try{ a.remove(); }catch(e){} },600);
+  }catch(e){
+    try{ window.open(u,'_blank','noopener'); }catch(e2){ toast('打不开这个链接'); }
+  }
+}
+/* 网络：先直连，再走几个公共通道；都拿不到就交给用户手写标题 */
+async function shareFetchText(u,ms){
+  try{
+    const ctl=(typeof AbortController!=='undefined')?new AbortController():null;
+    const tid=setTimeout(()=>{ try{ ctl&&ctl.abort(); }catch(e){} },ms||6500);
+    const r=await fetch(u,{mode:'cors',credentials:'omit',cache:'no-store',signal:ctl?ctl.signal:undefined});
+    clearTimeout(tid);
+    if(!r||!r.ok) return null;
+    const txt=await r.text();
+    return {text:txt,url:r.url||u};
+  }catch(e){ return null; }
+}
+const SHARE_PROXIES=[
+  {json:true,mk:u=>'https://api.allorigins.win/get?url='+encodeURIComponent(u)},
+  {mk:u=>'https://corsproxy.io/?url='+encodeURIComponent(u)},
+  {mk:u=>'https://api.codetabs.com/v1/proxy/?quest='+encodeURIComponent(u)},
+  {mk:u=>'https://api.allorigins.win/raw?url='+encodeURIComponent(u)},
+  {mk:u=>'https://r.jina.ai/'+u}
+];
+/* 几个通道同时试，谁先拿到内容就用谁，省得一条条等 */
+async function shareProxyGet(u,ms,onStep){
+  const budget=ms||6000;
+  if(onStep) onStep('正在打开链接…');
+  return await new Promise(resolve=>{
+    let done=false, left=SHARE_PROXIES.length;
+    const finish=v=>{ if(done) return; done=true; resolve(v); };
+    SHARE_PROXIES.forEach(p=>{
+      (async()=>{
+        const r=await shareFetchText(p.mk(u),budget);
+        if(done) return;
+        let text=(r&&r.text)||'', finalUrl='';
+        if(text&&p.json){
+          try{
+            const j=JSON.parse(text);
+            text=(j&&j.contents)||'';
+            finalUrl=(j&&j.status&&j.status.url)||'';
+          }catch(e){ text=''; }
+        }
+        if(text&&text.length>=40){
+          if(!finalUrl){
+            const can=text.match(/<link[^>]+rel=["']canonical["'][^>]*href=["']([^"']+)["']/i)
+                   || text.match(/<meta[^>]+property=["']og:url["'][^>]*content=["']([^"']+)["']/i);
+            finalUrl=can?can[1]:'';
+          }
+          finish({text:text,finalUrl:finalUrl||u});
+          return;
+        }
+        if(--left<=0) finish(null);
+      })();
+    });
+  });
+}
+async function shareJson(u,ms){
+  const r=await shareFetchText(u,ms||6500);
+  if(!r||!r.text) return null;
+  try{ return JSON.parse(r.text); }catch(e){ return null; }
+}
+let _shJp=0;
+function shareJsonp(u,ms){
+  return new Promise(res=>{
+    const cb='__shjp'+(++_shJp)+Date.now().toString(36);
+    const sc=document.createElement('script');
+    let done=false, tid=null;
+    const fin=v=>{
+      if(done) return; done=true;
+      if(tid) clearTimeout(tid);
+      try{ delete window[cb]; }catch(e){ window[cb]=undefined; }
+      try{ if(sc.parentNode) sc.parentNode.removeChild(sc); }catch(e){}
+      res(v||null);
+    };
+    tid=setTimeout(()=>fin(null),ms||6000);
+    window[cb]=d=>fin(d);
+    sc.onerror=()=>fin(null);
+    sc.onload=()=>{ setTimeout(()=>fin(null),40); };
+    sc.src=u+(u.indexOf('?')>=0?'&':'?')+'jsonp=jsonp&callback='+cb;
+    try{ document.head.appendChild(sc); }catch(e){ fin(null); }
+  });
+}
+async function shareFromBili(u,step){
+  let bv=(u.match(/BV[0-9A-Za-z]{10}/)||[])[0]||'';
+  let aid=(u.match(/\/av(\d+)/i)||[])[1]||'';
+  if(!bv&&!aid){
+    step('正在打开短链…');
+    const p=await shareProxyGet(u,6500);
+    if(p){
+      const s=String(p.finalUrl||'')+' '+String(p.text||'');
+      const mb=s.match(/BV[0-9A-Za-z]{10}/);
+      const ma=s.match(/\/av(\d+)/i);
+      if(mb) bv=mb[0]; else if(ma) aid=ma[1];
+      if(bv) u='https://www.bilibili.com/video/'+bv;
+      else if(aid) u='https://www.bilibili.com/video/av'+aid;
+      if(!bv&&!aid){
+        const info=sharePageInfo(p.text);
+        const t=info.title.replace(/[_\-| ]*哔哩哔哩.*$/,'');
+        if(t||info.cover) return {url:p.finalUrl||u,title:t,cover:info.cover,author:info.author,desc:info.desc};
+      }
+    }
+  }
+  if(!bv&&!aid) return null;
+  {
+    step('正在读取视频信息…');
+    const api='https://api.bilibili.com/x/web-interface/view?'+(bv?('bvid='+bv):('aid='+aid));
+    let j=await shareJson(api,6000);
+    if(!j) j=await shareJsonp(api,6000);
+    if(j&&j.code===0&&j.data){
+      const d=j.data;
+      return {
+        url:'https://www.bilibili.com/video/'+(d.bvid||bv||('av'+aid)),
+        title:shareClean(d.title||''),
+        cover:shareCoverRaw(d.pic||''),
+        author:shareClean((d.owner&&d.owner.name)||''),
+        desc:shareClean(String(d.desc||'').slice(0,80))
+      };
+    }
+    const vurl='https://www.bilibili.com/video/'+(bv||('av'+aid));
+    const p2=await shareProxyGet('https://m.bilibili.com/video/'+(bv||('av'+aid)),6000);
+    if(p2){
+      const info=sharePageInfo(p2.text);
+      return {
+        url:vurl,
+        title:info.title.replace(/[_\-| ]*哔哩哔哩.*$/,''),
+        cover:info.cover,
+        author:info.author,
+        desc:info.desc
+      };
+    }
+    return {url:vurl,title:'',cover:'',author:'',desc:''};
+  }
+  return null;
+}
+async function shareFromDouyin(u,step){
+  step('正在打开短链…');
+  const p=await shareProxyGet(u,6000);
+  const html=p?String(p.text||''):'';
+  const final=p?(p.finalUrl||u):u;
+  let id=((final||'').match(/\/video\/(\d{6,})/)||[])[1]
+       ||((final||'').match(/modal_id=(\d+)/)||[])[1]
+       ||((u||'').match(/\/video\/(\d{6,})/)||[])[1]
+       ||((u||'').match(/modal_id=(\d+)/)||[])[1]
+       ||(html.match(/\/video\/(\d{6,})/)||[])[1]
+       ||(html.match(/"aweme_id"\s*:\s*"(\d+)"/)||[])[1]||'';
+  let title='', cover='', author='', desc='';
+  if(html){
+    const info=sharePageInfo(html);
+    title=info.title;
+    cover=info.cover;
+    desc=info.desc||info.title;
+    author=info.author;
+    const dm=html.match(/"desc"\s*:\s*"((?:[^"\\]|\\.){4,220})"/);
+    const cm=html.match(/"cover"\s*:\s*\{\s*"url_list"\s*:\s*\[\s*"([^"]+)"/);
+    const nm=html.match(/"nickname"\s*:\s*"((?:[^"\\]|\\.){1,40})"/);
+    if(!title&&dm) title=shareClean(dm[1].replace(/\\n/g,' '));
+    if(!cover&&cm) cover=shareCoverRaw(cm[1].replace(/\\u002F/gi,'/').replace(/\\\//g,'/'));
+    if(!author&&nm) author=shareClean(nm[1]);
+  }
+  if((!title||!cover)&&id){
+    step('正在读取作品信息…');
+    const sp=await shareProxyGet('https://www.iesdouyin.com/share/video/'+id+'/',5500);
+    if(sp){
+      const t2=String(sp.text||'');
+      const info2=sharePageInfo(t2);
+      if(!title) title=info2.title;
+      if(!cover) cover=info2.cover;
+      if(!desc) desc=info2.desc;
+      if(!author) author=shareClean((t2.match(/"nickname"\s*:\s*"([^"]{1,40})"/)||[])[1]||'');
+    }
+  }
+  return {url:id?('https://www.douyin.com/video/'+id):(final||u),title,cover,author,desc};
+}
+async function shareFromXhs(u,step){
+  step('正在打开短链…');
+  const p=await shareProxyGet(u,6000);
+  const html=p?String(p.text||''):'';
+  const final=p?(p.finalUrl||u):u;
+  let id=(final.match(/\/(?:explore|discovery\/item|note)\/([0-9a-zA-Z]{16,})/)||[])[1]
+        || (html.match(/\/(?:explore|discovery\/item|note)\/([0-9a-zA-Z]{16,})/)||[])[1]||'';
+  let info=p?sharePageInfo(html):{title:'',cover:'',desc:'',author:''};
+  if(!info.title&&!info.cover&&!info.desc&&id){
+    step('正在读取笔记内容…');
+    const p2=await shareProxyGet('https://www.xiaohongshu.com/explore/'+id,5500);
+    if(p2) info=sharePageInfo(p2.text);
+  }
+  const title=info.title.replace(/[-–—|]\s*小红书.*$/,'').trim();
+  const author=shareClean((html.match(/"nickname"\s*:\s*"([^"]{1,30})"/)||[])[1]||info.author||'');
+  /* 小红书的笔记要靠 xsec_token 才打得开，所以能保留原链就保留 */
+  let out=final||u;
+  if(!/xiaohongshu\.com\/(?:explore|discovery\/item|note)\//.test(out)&&id) out='https://www.xiaohongshu.com/explore/'+id;
+  return {url:out,title,cover:info.cover,author,desc:info.desc};
+}
+async function shareExtract(text,onStep){
+  const step=s=>{ try{ onStep&&onStep(s); }catch(e){} };
+  const u=shareUrlOf(text);
+  if(!u) return null;
+  const pf=sharePfOf(u);
+  step('正在读取分享内容…');
+  let r=null;
+  try{
+    if(pf&&pf.k==='bili') r=await shareFromBili(u,step);
+    else if(pf&&pf.k==='douyin') r=await shareFromDouyin(u,step);
+    else if(pf&&pf.k==='xhs') r=await shareFromXhs(u,step);
+    else{
+      const p=await shareProxyGet(u,6000);
+      const info=p?sharePageInfo(p.text):{title:'',cover:'',desc:'',author:''};
+      r={url:u,title:info.title,cover:info.cover,author:info.author,desc:info.desc};
+    }
+  }catch(e){ r=null; }
+  if(!r) r={url:u,title:'',cover:'',author:'',desc:''};
+  const guess=shareGuessFromText(text);
+  if(!r.title&&guess.title) r.title=guess.title;
+  if(!r.author&&guess.author) r.author=guess.author;
+  const pp=(pf||sharePfOf(r.url)||SHARE_PF.web);
+  r.pf=pp.k;
+  r.input=u;
+  return r;
+}
+/* 分享面板 */
+let shDraft=null, shParseT=null, shSeq=0;
+function openShareSheet(){
+  shDraft={url:'',pf:'',title:'',author:'',desc:'',cover:'',raw:''};
+  openSheet(`
+    <div class="st">分享链接</div>
+    <textarea class="sh-inp" id="shInp" placeholder="粘贴小红书 / 抖音 / B站 的分享链接，整段分享文案也可以"></textarea>
+    <div class="sh-st"><b>预览</b><button type="button" id="shRe">重新读取</button></div>
+    <div class="sh-prev" id="shPrev"><div class="sh-hint">粘贴后会自动打开链接，读取标题、封面和作者。</div></div>
+    <div class="sh-edit" id="shEdit" style="display:none">
+      <input class="inp full" id="shTitle" placeholder="标题，可以自己改" maxlength="60">
+      <input class="inp full" id="shAuthor" placeholder="作者（选填）" maxlength="30">
+    </div>
+    <div class="sheet-acts"><button class="btn ghost" data-close>取消</button><button class="btn" id="shSend">发送</button></div>
+  `,()=>{
+    const $inp=$('#shInp');
+    const tip=t=>{ const el=$('#shTip'); if(el) el.textContent=t; };
+    const paint=()=>{
+      const box=$('#shPrev'); if(!box) return;
+      box.innerHTML=shareCardHTML({id:'',pf:shDraft.pf,title:shDraft.title,desc:shDraft.desc,author:shDraft.author,cover:shDraft.cover});
+      const card=box.querySelector('.sh-card'); if(card) card.removeAttribute('data-share');
+      if(!shDraft.title&&!shDraft.cover&&!shDraft.desc){
+        box.insertAdjacentHTML('beforeend','<div class="sh-hint">这次没读到内容（对方可能有反爬），卡片照样能点开真实页面，标题也可以自己写。</div>');
+      }
+    };
+    const parse=async()=>{
+      const raw=($inp.value||'').trim();
+      shDraft.raw=raw;
+      const u=shareUrlOf(raw);
+      if(!u){
+        shDraft.url=''; shDraft.title=''; shDraft.author=''; shDraft.desc=''; shDraft.cover='';
+        $('#shPrev').innerHTML='<div class="sh-hint">还没认出链接，把整段分享文案粘进来也行。</div>';
+        $('#shEdit').style.display='none';
+        return;
+      }
+      const seq=++shSeq;
+      shDraft.url=u;
+      shDraft.title=''; shDraft.author=''; shDraft.desc=''; shDraft.cover='';
+      shDraft.pf=(sharePfOf(u)||SHARE_PF.web).k;
+      const ti0=$('#shTitle'), au0=$('#shAuthor');
+      if(ti0) ti0.value='';
+      if(au0) au0.value='';
+      $('#shPrev').innerHTML='<div class="sh-hint" id="shTip">正在读取分享内容…</div>';
+      const res=await shareExtract(raw,s=>{ if(seq===shSeq) tip(s); });
+      if(seq!==shSeq) return;
+      if(!res){ $('#shPrev').innerHTML='<div class="sh-hint">读取失败了，可以直接发送，卡片会打开原链接。</div>'; return; }
+      shDraft.url=res.url||u;
+      shDraft.pf=res.pf||'';
+      shDraft.title=res.title||'';
+      shDraft.author=res.author||'';
+      shDraft.desc=res.desc||'';
+      shDraft.cover=res.cover||'';
+      paint();
+      $('#shEdit').style.display='flex';
+      const ti=$('#shTitle'); if(ti&&!ti.value) ti.value=shDraft.title||'';
+      const au=$('#shAuthor'); if(au&&!au.value) au.value=shDraft.author||'';
+    };
+    $inp.addEventListener('input',()=>{ clearTimeout(shParseT); shParseT=setTimeout(parse,420); });
+    $inp.addEventListener('paste',()=>{ clearTimeout(shParseT); setTimeout(parse,80); });
+    $('#shRe').addEventListener('click',()=>{ clearTimeout(shParseT); parse(); });
+    $('#shPrev').addEventListener('click',e=>{
+      if(e.target.closest('.sh-card')&&shDraft.url) openShareLink(shDraft.url);
+    });
+    $('#shSend').addEventListener('click',()=>{
+      const u=shDraft.url||shareUrlOf(($inp.value||''));
+      if(!u){ toast('先粘贴链接'); return; }
+      const ti=$('#shTitle'), au=$('#shAuthor');
+      const title=((ti&&ti.value)||'').trim()||shDraft.title||'';
+      const author=((au&&au.value)||'').trim();
+      closeSheet();
+      const m={id:uid(),role:'me',kind:'share',pf:shDraft.pf||'',
+        title:title,author:author,desc:shDraft.desc||'',cover:shDraft.cover||'',url:u,
+        ts:Date.now(),read:false,sender:null,quote:null};
+      pushMsg(m); playSound();
+    });
+  });
+}
+
 /* ---------- ＋ 面板 ---------- */
 const PLUS=[
   {k:'img',t:'图片',svg:'<rect x="3.5" y="5" width="17" height="14" rx="3.2"/><circle cx="8.6" cy="10" r="1.7"/><path d="M4.5 17.2l4.6-4.4 3.4 3.2 2.6-2.3 4.4 3.8"/>'},
@@ -4554,7 +5098,8 @@ const PLUS=[
   {k:'inv',t:'邀请',svg:'<path d="M4 8.2l8 5.2 8-5.2"/><rect x="3.2" y="5.6" width="17.6" height="12.8" rx="2.8"/>'},
   {k:'pick',t:'抉择',svg:'<circle cx="12" cy="12" r="8.6"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.4 2.3c-.8.4-1 1-1 1.8"/><circle cx="12" cy="16.7" r=".95" fill="currentColor" stroke="none"/>'},
   {k:'vcall',t:'视频通话',svg:'<rect x="3" y="6.5" width="11.5" height="11" rx="3"/><path d="M14.5 10.6l4.6-2.6v8l-4.6-2.6z"/>'},
-  {k:'ck',t:'查岗',svg:'<path d="M2.6 12S6 5.6 12 5.6 21.4 12 21.4 12 18 18.4 12 18.4 2.6 12 2.6 12z"/><circle cx="12" cy="12" r="3"/>'}
+  {k:'ck',t:'查岗',svg:'<path d="M2.6 12S6 5.6 12 5.6 21.4 12 21.4 12 18 18.4 12 18.4 2.6 12 2.6 12z"/><circle cx="12" cy="12" r="3"/>'},
+  {k:'share',t:'分享',svg:'<path d="M9.9 13.4l4.2-4.2"/><path d="M8.7 15.1l-1.2 1.2a3.6 3.6 0 0 1-5.1-5.1l2.4-2.4a3.6 3.6 0 0 1 5.1 0"/><path d="M15.3 8.9l1.2-1.2a3.6 3.6 0 0 1 5.1 5.1l-2.4 2.4a3.6 3.6 0 0 1-5.1 0"/>'}
 ];
 const MEDIA_EMO=['😊','😄','🥰','😍','😘','😌','🙂','🙃','😉','😴','😪','🥱','😭','🥺','😔','😞','😣','😤','😠','😳','😮','🤔','🙄','😏','😅','😂','🤣','😇','🥳','🤍','💛','💗','💞','💔','✨','🌙','⭐','🌧','☁️','🌈','🍵','☕️','🍰','🍜','🎧','🎵','📖','🕯','🌿','🌷','💐','🕊','🫧','🧸','💬','🫶','🤗','👋','👍','🤝','💤','🫂','🌊'];
 const EMO_KEY='xinxia_stk';
@@ -4572,6 +5117,7 @@ function msgLabel(m){
   if(k==='gift') return '[礼物 '+(m.text||'')+']';
   if(k==='call') return '[语音通话 '+(m.text||'')+']';
   if(k==='vcall') return '[视频通话 '+(m.text||'')+']';
+  if(k==='share') return '[分享 '+(SHARE_PF[m.pf]||SHARE_PF.web).name+(m.title?' · '+m.title:'')+']';
   return m.text||'';
 }
 let invMsgId=null;
@@ -5410,6 +5956,7 @@ function openPlusSheet(){
         openCall(ck,'me');
       }
       if(k==='ck'){ closeSheet(); setTimeout(openAskCheckin,220); }
+      if(k==='share'){ openShareSheet(); }
     });
   });
 }
@@ -6255,6 +6802,11 @@ $('#msgList').addEventListener('click',e=>{
       return;
     }
   }
+  const shOpen=e.target.closest('[data-share]');
+  if(shOpen){
+    const sm=S.messages.find(x=>x.id===shOpen.dataset.share);
+    if(sm&&sm.url){ openShareLink(sm.url); return; }
+  }
   const act=e.target.closest('[data-act]');
   const row=e.target.closest('.msg');
   if(!row) return;
@@ -6300,8 +6852,8 @@ function openChatMenu(){
       if(k==='cardset'){ closeSheet(); setTimeout(()=>{ try{ openChatCardGroupSheet(); }catch(e){} },120); return; }
       if(k==='checkin'){ closeSheet(); setTimeout(openCheckinNow,80); return; }
       if(k==='read'){ markMineRead(); toast('已标记'); }
-      if(k==='wall'){ closeSheet(); setTimeout(()=>pickImage(url=>{ S.settings.chatBg=url; save(); renderChat(); if(typeof dyApplyWall==='function') dyApplyWall(); if(typeof dyWallTip==='function') dyWallTip(); toast('壁纸已更换'); },1400),60); return; }
-      if(k==='wallreset'){ S.settings.chatBg=''; save(); renderChat(); if(typeof dyApplyWall==='function') dyApplyWall(); if(typeof dyWallTip==='function') dyWallTip(); toast('已恢复默认壁纸'); }
+      if(k==='wall'){ closeSheet(); setTimeout(()=>pickImage(url=>{ S.settings.chatBg=url; try{ const dy=dyS(); dy.wallUrl=url; dy.wall='custom'; }catch(e){} saveNow(); renderChat(); if(typeof dyApplyWall==='function') dyApplyWall(); if(typeof dyWallTip==='function') dyWallTip(); toast('壁纸已更换'); },1400),60); return; }
+      if(k==='wallreset'){ S.settings.chatBg=''; try{ const dy=dyS(); dy.wall='snow'; dy.wallUrl=''; }catch(e){} saveNow(); renderChat(); if(typeof dyApplyWall==='function') dyApplyWall(); if(typeof dyWallTip==='function') dyWallTip(); toast('已恢复默认壁纸'); }
       if(k==='clear'){
         confirmSheet('清空全部消息？',()=>{ S.messages=[]; save(); renderChat(); });
         return;
@@ -6315,22 +6867,68 @@ $('#chatMenu').addEventListener('click',openChatMenu);
 /* ============ 通知 / 音效 ============ */
 function notify(m){
   if(!S.settings.notifyOn) return;
-  if(!('Notification' in window) || Notification.permission!=='granted') return;
-  if(document.visibilityState==='visible' && currentApp==='chat') return;
   const mem=memberOf(m.sender);
   const title=S.settings.groupOn&&mem?mem.name:(S.settings.partnerName||'消息');
-  try{ new Notification(title,{body:m.text,silent:true,tag:'xinxia'}); }catch(e){}
+  const body=String((m&&m.text)||'');
+  /* APK：走系统通知栏（WebView 没有 Notification 接口） */
+  if(window.AirsNative&&typeof AirsNative.notify==='function'){
+    /* 只有真人在聊天页里看着的时候不打扰；切到后台(失焦)照样推 */
+    if(document.visibilityState==='visible'&&document.hasFocus()&&currentApp==='chat') return;
+    try{ AirsNative.notify(title,body); }catch(e){}
+    return;
+  }
+  if(!('Notification' in window) || Notification.permission!=='granted') return;
+  if(document.visibilityState==='visible' && currentApp==='chat') return;
+  try{ new Notification(title,{body, silent:true, tag:'xinxia'}); }catch(e){}
 }
-/* ---------- 后台保活：屏幕常亮 + 静音音频 + 系统通知 ---------- */
-let _kaAudio=null, _kaLock=null, _kaBoot=false, _kaCtx=null, _kaOsc=null, _kaGain=null, _kaWorker=null, _kaUrl='';
-/* 极低音量振荡器：让浏览器认为页面在播放音频，后台不会被完全冻结 */
+/* ---------- 后台保活：屏幕常亮 + 30 分钟静音音频 + 系统通知 ---------- */
+let _kaAudio=null, _kaLock=null, _kaBoot=false, _kaCtx=null, _kaOsc=null, _kaGain=null, _kaWorker=null, _kaUrl='', _kaSilentUrl='', _kaGesture=false;
+const KA_SILENT_MIN=30;   /* 静音音频时长：30 分钟，循环播放 */
+/* 现造一段 30 分钟的静音 WAV（8kHz / 8bit 单声道，约 14MB，只在内存里，不进网页文件） */
+function kaSilentUrl(){
+  if(_kaSilentUrl) return _kaSilentUrl;
+  try{
+    const rate=8000, secs=KA_SILENT_MIN*60, bytes=rate*secs;
+    const buf=new ArrayBuffer(44+bytes), v=new DataView(buf);
+    const w=(o,s)=>{ for(let i=0;i<s.length;i++) v.setUint8(o+i,s.charCodeAt(i)); };
+    w(0,'RIFF'); v.setUint32(4,36+bytes,true); w(8,'WAVE'); w(12,'fmt ');
+    v.setUint32(16,16,true); v.setUint16(20,1,true); v.setUint16(22,1,true);
+    v.setUint32(24,rate,true); v.setUint32(28,rate,true);
+    v.setUint16(32,1,true); v.setUint16(34,8,true);
+    w(36,'data'); v.setUint32(40,bytes,true);
+    new Uint8Array(buf,44).fill(128);   /* 8bit PCM 的静音电平 */
+    _kaSilentUrl=URL.createObjectURL(new Blob([buf],{type:'audio/wav'}));
+  }catch(e){ _kaSilentUrl=''; }
+  return _kaSilentUrl;
+}
+function kaPlayAudio(){
+  if(!_kaAudio) return;
+  try{
+    const p=_kaAudio.play();
+    if(p&&p.catch) p.catch(()=>{});
+  }catch(e){}
+}
+/* 极低音量振荡器 + 30 分钟静音音频：让浏览器/系统认为页面一直在播声音，后台不被冻结 */
 function startKeepAliveAudio(){
   try{
     if(!_kaAudio){
-      _kaAudio=new Audio('data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=');
-      _kaAudio.loop=true; _kaAudio.volume=0.01; _kaAudio.setAttribute('playsinline','');
+      const u=kaSilentUrl()||'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+      _kaAudio=new Audio(u);
+      _kaAudio.loop=true; _kaAudio.volume=0.02;
+      _kaAudio.setAttribute('playsinline','');
+      _kaAudio.setAttribute('webkit-playsinline','');
+      _kaAudio.preload='auto';
+      /* 万一循环没接上，播完自动从头再来 */
+      _kaAudio.addEventListener('ended',kaPlayAudio);
     }
-    const p=_kaAudio.play(); if(p&&p.catch) p.catch(()=>{});
+    kaPlayAudio();
+    /* 手机端自动播放常被拦：等用户第一次碰屏幕再补一次 */
+    if(!_kaGesture){
+      _kaGesture=true;
+      const unlock=()=>{ try{ if(S.settings&&S.settings.keepAlive) kaPlayAudio(); }catch(e){} };
+      document.addEventListener('pointerdown',unlock,{passive:true});
+      document.addEventListener('touchstart',unlock,{passive:true});
+    }
   }catch(e){}
   try{
     if(!_kaCtx){ const AC=window.AudioContext||window.webkitAudioContext; if(AC) _kaCtx=new AC(); }
@@ -6352,23 +6950,52 @@ function startKeepAliveWorker(){
   if(_kaWorker) return;
   try{
     const code="setInterval(function(){postMessage(1)},1000);";
-    _kaUrl=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
+    _kaUrl=_kaUrl||URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
     _kaWorker=new Worker(_kaUrl);
     _kaWorker.onmessage=()=>{ if(!S.settings.keepAlive) return; flushMissedActive(3); };
+    _kaWorker.onerror=()=>{ try{ _kaWorker.terminate(); }catch(e){} _kaWorker=null; };
   }catch(e){ _kaWorker=null; }
+}
+/* APK 原生保活：前台服务（网页版没有这个对象，自动跳过） */
+function nativeKeepAlive(on){
+  try{
+    if(!window.AirsNative) return;
+    if(on){ if(AirsNative.startKeepAlive) AirsNative.startKeepAlive(); }
+    else if(AirsNative.stopKeepAlive) AirsNative.stopKeepAlive();
+  }catch(e){}
+}
+/* 守护进程：Worker 被杀 / 音频被暂停 / 屏幕锁被释放，都自动拉回来 */
+let _kaWatch=null;
+function startKeepAliveWatch(){
+  if(_kaWatch) return;
+  _kaWatch=setInterval(()=>{
+    if(!S.settings.keepAlive){ stopKeepAlive(); return; }
+    if(!_kaWorker) startKeepAliveWorker();
+    try{
+      if(!_kaAudio) startKeepAliveAudio();
+      else if(_kaAudio.paused||_kaAudio.ended) kaPlayAudio();
+    }catch(e){}
+    try{ if(_kaCtx&&_kaCtx.state==='suspended') _kaCtx.resume(); }catch(e){}
+    if(!_kaLock&&document.visibilityState==='visible') requestWakeLock();
+    flushMissedActive(2);
+  },8000);
 }
 async function toggleKeepAlive(silent){
   const on=!!S.settings.keepAlive;
   if(!on){ stopKeepAlive(); if(!silent) toast('已关闭后台保活'); return; }
-  if('Notification' in window && Notification.permission==='default'){
+  if(window.AirsNative&&AirsNative.requestNotifPermission){
+    try{ AirsNative.requestNotifPermission(); }catch(e){}
+  }else if('Notification' in window && Notification.permission==='default'){
     try{ await Notification.requestPermission(); }catch(e){}
   }
+  nativeKeepAlive(true);
   try{ await requestWakeLock(); }catch(e){}
   startKeepAliveAudio();
   startKeepAliveWorker();
+  startKeepAliveWatch();
   flushMissedActive(15);
   if(!silent){
-    const okNote=('Notification' in window)&&Notification.permission==='granted';
+    const okNote=(window.AirsNative&&AirsNative.notify)||(('Notification' in window)&&Notification.permission==='granted');
     toast(okNote?'已开启后台保活':'已保活，但通知权限没给，可能收不到提醒');
   }
 }
@@ -6381,6 +7008,8 @@ async function requestWakeLock(){
   }catch(e){}
 }
 function stopKeepAlive(){
+  try{ if(_kaWatch){ clearInterval(_kaWatch); } }catch(e){}
+  _kaWatch=null;
   try{ if(_kaLock&&_kaLock.release) _kaLock.release(); }catch(e){}
   _kaLock=null;
   try{ if(_kaAudio){ _kaAudio.pause(); } }catch(e){}
@@ -6392,10 +7021,12 @@ function stopKeepAlive(){
   _kaWorker=null;
   try{ if(_kaUrl){ URL.revokeObjectURL(_kaUrl); } }catch(e){}
   _kaUrl='';
+  nativeKeepAlive(false);
 }
 function onBackToForeground(){
-  if(S.settings.keepAlive) requestWakeLock();
-  if(S.settings.keepAlive) startKeepAliveAudio();
+  if(S.settings.keepAlive){
+    requestWakeLock(); startKeepAliveAudio(); startKeepAliveWorker(); startKeepAliveWatch(); nativeKeepAlive(true);
+  }
   flushMissedActive(15);
 }
 document.addEventListener('visibilitychange',()=>{
@@ -7262,16 +7893,17 @@ function afterSetting(key){
   if(['showName','showAvatar','showTime','showRead','readText','partnerName','partnerAvatar','myName','myAvatar','groupOn'].includes(key)) renderChat();
   if(['partnerName','partnerAvatar','myName','myAvatar'].includes(key)&&currentApp==='forum') renderForum();
   if(key==='activeOn') scheduleActive();
-  if(key==='notifyOn' && S.settings.notifyOn && 'Notification' in window && Notification.permission==='default'){
-    Notification.requestPermission();
+  if(key==='notifyOn' && S.settings.notifyOn){
+    if(window.AirsNative&&AirsNative.requestNotifPermission){ try{ AirsNative.requestNotifPermission(); }catch(e){} }
+    else if('Notification' in window && Notification.permission==='default'){ Notification.requestPermission(); }
   }
   if(key==='keepAlive') toggleKeepAlive();
   if(key==='soundRandom'||key==='soundOn') syncBehav();
 }
 $('#bgPick').addEventListener('click',()=>pickImage(url=>{
-  S.settings.chatBg=url; save(); renderChat(); toast('背景已更新');
+  S.settings.chatBg=url; try{ const dy=dyS(); dy.wallUrl=url; dy.wall='custom'; }catch(e){} saveNow(); renderChat(); toast('背景已更新');
 },1400));
-$('#bgClear').addEventListener('click',()=>{ S.settings.chatBg=''; save(); renderChat(); });
+$('#bgClear').addEventListener('click',()=>{ S.settings.chatBg=''; try{ const dy=dyS(); dy.wall='snow'; dy.wallUrl=''; }catch(e){} saveNow(); renderChat(); });
 $('#avaPick').addEventListener('click',()=>pickImage(url=>{
   S.settings.partnerAvatar=url; save(); renderChat(); toast('头像已更新');
 },320));
@@ -8862,7 +9494,11 @@ window.addEventListener('load',()=>{
   playSplash();
 });
 document.addEventListener('visibilitychange',()=>{
-  if(document.visibilityState==='visible'){ tickClock(); if(typeof lateTick==='function') lateTick(); }
+  if(document.visibilityState==='visible'){
+    tickClock(); if(typeof lateTick==='function') lateTick();
+    /* 从后台回来时把某音壁纸按存档重新贴一次，避免画面回到默认壁纸 */
+    try{ const l=document.getElementById('app-douyin'); if(l&&l.classList.contains('on')&&typeof dyApplyWall==='function') dyApplyWall(); }catch(e){}
+  }
 });
 
 /* ============ 某音 ============ */
@@ -8882,13 +9518,40 @@ function dyS(){
   const def={spark:1+Math.floor(Math.random()*365),sparkDay:'',showSpark:true,mute:false,pin:false,liveRemind:false,
     wall:'snow',wallUrl:'',bubble:DY_BUB[0],msgs:null,backup:null,voice:false,sparkType:''};
   Object.keys(def).forEach(k=>{ if(d[k]===undefined) d[k]=def[k]; });
-  /* 火花天数首次随机定在 1-365 之间，之后在这个基数上随互聊递增 */
-  if(!d.sparkSeeded){ d.spark=def.spark; d.sparkSeeded=true; }
+  /* 火花天数不再存在全局配置里（见 dySpkOf：按会话各自保存），旧字段只留作迁移 */
+  /* 老存档：三点菜单/外观里设过聊天壁纸，但某音这边没记成自定义，补一次 */
+  if(d.bgSync!==1){ d.bgSync=1; if(!d.wallUrl && st.chatBg && (d.wall==='snow'||d.wall===undefined)){ d.wallUrl=st.chatBg; d.wall='custom'; } }
   /* 去掉旧版红/紫/绿气泡，旧存档回落到默认我方蓝 */
   if(DY_BUB.indexOf(d.bubble)<0) d.bubble=DY_BUB[0];
   if(!Array.isArray(d.msgs)) d.msgs=[];
   return d;
 }
+/* 火花按聊天分开存：每个会话各有一份天数 / 续火花日期 / 火花类型，互不串通 */
+/* 在 1~365 里取一个不和其它会话重复的天数，保证每个聊天框的火花都不一样 */
+function dyRandSpark(taken){
+  const used=(Array.isArray(taken)?taken:[]).map(Number).filter(n=>isFinite(n));
+  for(let i=0;i<60;i++){
+    const n=1+Math.floor(Math.random()*365);
+    if(used.indexOf(n)<0) return n;
+  }
+  for(let n=1;n<=365;n++){ if(used.indexOf(n)<0) return n; }
+  return 1+Math.floor(Math.random()*365);
+}
+function dySpkOf(c){
+  c=c||(typeof activeChatObj==='function'?activeChatObj():null)
+    ||(typeof chatById==='function'?chatById(S.activeChat):null)
+    ||((S.chats||[]).find(x=>x&&x.id)||null);
+  if(!c) return {spark:1,sparkDay:'',sparkType:''};
+  if(!c.sparkSeeded){
+    c.spark=dyRandSpark((S.chats||[]).filter(x=>x!==c).map(x=>x.spark));
+    c.sparkDay=''; c.sparkType=''; c.sparkSeeded=1;
+  }
+  if(typeof c.spark!=='number'||!isFinite(c.spark)||c.spark<0) c.spark=dyRandSpark((S.chats||[]).filter(x=>x!==c).map(x=>x.spark));
+  if(typeof c.sparkDay!=='string') c.sparkDay='';
+  if(typeof c.sparkType!=='string') c.sparkType='';
+  return c;
+}
+function dySpk(){ return dySpkOf(null); }
 function dySeed(){
   return [
     {id:uid(),role:'them',kind:'moon',time:'周一 23:41'},
@@ -8949,8 +9612,12 @@ function dyThemeSync(){
 }
 function dyApplyWall(){
   const d=dyS(), el=$('#dyBg'); if(!el) return;
+  /* 小方格选的是内置壁纸就以内置为准，别再被旧的三点菜单壁纸(chatBg)盖回去 */
+  const wall=(typeof d.wall==='string'&&(d.wall==='custom'||DY_WALLS[d.wall]))?d.wall:'snow';
   const cb=(S.settings&&S.settings.chatBg)||'';
-  const url=cb||((d.wall==='custom'&&d.wallUrl)?d.wallUrl:dyWall(d.wall));
+  let url='';
+  if(wall==='custom') url=d.wallUrl||cb||dyWall('snow');
+  else url=dyWall(wall);
   el.style.backgroundImage=`url("${url}")`;
   dyThemeSync();
 }
@@ -9017,16 +9684,16 @@ function dySticker(kind,u){
 }
 
 function dyRender(){
-  const d=dyS(), ava=dyAva();
+  const d=dyS(), spk=dySpk(), ava=dyAva();
   const badge=$('#dyFireBadge'); if(badge) badge.style.display=d.showSpark?'flex':'none';
   const ico=$('#dyFireIco');
   if(ico){
-    ico.innerHTML=d.sparkType
-      ? `<span class="dy-flame-mini">${spkFlame(d.sparkType)}</span>`
+    ico.innerHTML=spk.sparkType
+      ? `<span class="dy-flame-mini">${spkFlame(spk.sparkType)}</span>`
       : `<svg class="dy-drop" viewBox="0 0 24 24"><path d="M12 2C9 7 5 10.5 5 15a7 7 0 0 0 14 0c0-4.5-4-8-7-13z" fill="#9299a8" stroke="none"/></svg>`;
   }
-  const n=$('#dyFireN'); if(n) n.textContent=d.spark;
-  const sn=$('#dySparkN'); if(sn) sn.textContent=d.spark;
+  const n=$('#dyFireN'); if(n) n.textContent=spk.spark;
+  const sn=$('#dySparkN'); if(sn) sn.textContent=spk.spark;
   const nm=$('#dyNavName'); if(nm) nm.textContent=dyName();
   const na=$('#dyNavAva'); if(na){ na.style.backgroundImage=ava?`url("${ava}")`:''; na.textContent=ava?'':dyName().slice(0,1); }
   const ia=$('#dyIAva'); if(ia){ ia.style.backgroundImage=ava?`url("${ava}")`:''; ia.textContent=ava?'':dyName().slice(0,1); }
@@ -9114,15 +9781,15 @@ function dyLeave(){ try{ applyTheme(); }catch(e){} }
 function dySyncInfo(){
   const d=dyS();
   $$('#dyInfo [data-dysw]').forEach(i=>{ i.checked=!!d[i.dataset.dysw]; });
-  const sn=$('#dySparkN'); if(sn) sn.textContent=d.spark;
+  const sn=$('#dySparkN'); if(sn) sn.textContent=dySpk().spark;
   const sz=$('#dySize'); if(sz) sz.textContent=(S.messages||[]).length?'1.7 MB':'0 MB';
 }
 
 /* ---- 续火花 ---- */
 function dySpark(){
-  const d=dyS();
+  const d=dySpk();
   if(d.sparkDay===dyToday()){ toast('今天的火花已经续上啦'); return; }
-  d.spark=(Number(d.spark)||0)+1; d.sparkDay=dyToday();
+  d.spark=(Number(d.spark)||0)+1; d.sparkDay=dyToday(); saveNow();
   pushMsg({id:uid(),role:'me',text:`🔥 火花已续上 · 连续 ${d.spark} 天`,ts:Date.now(),read:false,sender:null,quote:null,quoteId:null});
   playSound(); triggerReply(false);
   dyRender(); dySyncInfo();
@@ -9131,7 +9798,7 @@ function dySpark(){
   if(ap){ const b=document.createElement('div'); b.className='dy-burst'; b.textContent='🔥'; ap.appendChild(b); setTimeout(()=>b.remove(),1100); }
 }
 function dySparkSheet(){
-  const d=dyS();
+  const d=dySpk();
   openSheet(`<div class="st">连续聊天火花</div>
     <div class="dy-spk">
       <div class="dy-spk-f">🔥</div>
@@ -9148,7 +9815,7 @@ function dySparkSheet(){
 /* 点亮后：火花天数按自然日递增，一天最多 +1，不随消息轮数/次数累加 */
 function sparkChatBump(){
   try{
-    const d=dyS();
+    const d=dySpk();
     if(!d.sparkType) return;
     const a=S.messages||[], cur=a[a.length-1], prev=a[a.length-2];
     if(!cur||!prev||cur.role===prev.role) return;
@@ -9180,12 +9847,14 @@ function dyInviteOpen(){
   }));
 }
 function dyInviteClose(){ const ov=$('#dyInvite'); if(ov) ov.classList.remove('on'); }
-function sparkAccept(id){
-  const m=S.messages.find(x=>x.id===id);
+function sparkAccept(id,cid){
+  const chat=(cid&&typeof chatById==='function')?chatById(cid):null;
+  const list=chat?chatMsgsOf(chat):(S.messages||[]);
+  const m=list.find(x=>x.id===id);
   if(!m||m.kind!=='sparkInvite'||m.state==='accepted') return;
   m.state='accepted'; saveNow();
   if(!refreshMsgNode(id)) renderChat();
-  const d=dyS(); d.sparkType=m.spk; saveNow();
+  const sp=chat?dySpkOf(chat):dySpk(); sp.sparkType=m.spk; saveNow();
   if(typeof dyRender==='function') dyRender();
   /* 接受后聊天框出现「连续互聊点亮火花」框：谁接受就落在谁那侧 */
   setTimeout(()=>{
@@ -9200,11 +9869,12 @@ function dyInviteSend(){
   dyInviteClose();
   const m={id:uid(),role:'me',kind:'sparkInvite',spk:type,state:'pending',
     text:'邀请点亮'+type+'火花',ts:Date.now(),read:false,sender:null,quote:null};
+  const cid=S.activeChat;
   pushMsg(m);
   playSound();
   toast('已邀请 '+dyName()+' 点亮'+type+'火花');
-  /* 对方稍后接受邀请 */
-  setTimeout(()=>sparkAccept(m.id),1900);
+  /* 对方稍后接受邀请（记住是哪个会话发起的） */
+  setTimeout(()=>sparkAccept(m.id,cid),1900);
 }
 
 /* ---- 弹层：贴纸 / 表情 / 背景 / 气泡 / 装扮 ---- */
@@ -9279,11 +9949,11 @@ function dyWallSheet(){
     <div class="sheet-acts"><button class="btn ghost" id="dyWallUp">上传图片</button><button class="btn" data-close>完成</button></div>`,()=>{
     $$('#sheet [data-dywall]').forEach(t=>t.addEventListener('click',()=>{
       const k=t.dataset.dywall;
-      if(d.wall===k) return;
+      /* 就算是当前选中的那格也照样重新应用一次：背景被别处改过时点一下就能回到这一格 */
       d.wall=k;
       /* 内置壁纸要能盖过三点菜单设的壁纸；自定义壁纸两边共用 */
       S.settings.chatBg=(k==='custom'&&d.wallUrl)?d.wallUrl:'';
-      save(); dyApplyWall(); dyWallTip();
+      saveNow(); dyApplyWall(); dyWallTip();
       $$('#sheet [data-dywall]').forEach(x=>x.classList.toggle('on',x===t));
     }));
     const up=$('#dyWallUp'); if(up) up.addEventListener('click',dyUploadWall);

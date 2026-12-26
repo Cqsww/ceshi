@@ -2515,7 +2515,7 @@ input[type="color"]::-moz-color-swatch{border:0;border-radius:9px;}
         <div class="sec">存储</div>
         <div class="group">
           <div class="row"><div class="lb">持久化存储<span style="color:var(--sub);font-size:11.5px;margin-left:6px" id="stPersist">检测中…</span></div><button class="btn ghost" id="stPersistBtn" style="padding:8px 14px;font-size:12px">开启</button></div>
-          <div class="row"><div class="lb">已用空间<span style="color:var(--sub);font-size:11.5px;margin-left:6px" id="stUsage">—</span></div></div>
+          <div class="row"><div class="lb">存储空间<span style="color:var(--sub);font-size:11.5px;margin-left:6px" id="stUsage">—</span></div></div>
           <div class="row"><div class="lb">自动备份<span style="color:var(--sub);font-size:11.5px;margin-left:6px" id="stSnap">—</span></div><button class="btn ghost" id="stSnapNow" style="padding:8px 14px;font-size:12px">立即</button></div>
           <div class="row"><div class="lb">从自动备份恢复</div><button class="btn ghost" id="stSnapList" style="padding:8px 14px;font-size:12px">选择</button></div>
         </div>
@@ -3307,12 +3307,27 @@ function fmtTime(ts){
   const p=x=>String(x).padStart(2,'0');
   return p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes());
 }
+/* APK：问原生要「已用 / 设备可用」，容量就是手机剩余空间（几十 GB），不是浏览器那几 MB */
+function natStorageInfo(){
+  try{
+    const nat=window.AirsNative;
+    if(nat&&typeof nat.storageInfo==='function'){
+      const a=String(nat.storageInfo()||'').split(',');
+      if(a.length>=2){ const used=Number(a[0])||0, free=Number(a[1])||0; if(free>0||used>0) return {used,free}; }
+    }
+  }catch(e){}
+  return null;
+}
 async function storageUsage(){
+  const n=natStorageInfo();
+  if(n) return '已用 '+fmtBytes(n.used)+' · 可用 '+fmtBytes(n.free);
   try{
     if(navigator.storage&&navigator.storage.estimate){
       const e=await navigator.storage.estimate();
       const used=e.usage||0, quota=e.quota||0;
-      return fmtBytes(used)+(quota?(' / '+fmtBytes(quota)):'');
+      /* 浏览器给的配额常常只有几 MB（file:// 更小），那就别报这个数，直接说跟随设备存储 */
+      if(quota>=1073741824) return '已用 '+fmtBytes(used)+' · 上限 '+fmtBytes(quota);
+      return '已用 '+fmtBytes(used)+' · 上限跟随设备存储';
     }
   }catch(e){}
   return '—';
@@ -3320,9 +3335,16 @@ async function storageUsage(){
 async function refreshStorageUI(){
   const p=$('#stPersist'), u=$('#stUsage'), s=$('#stSnap'), b=$('#stPersistBtn');
   if(!p) return;
-  if(persistState==='unknown'){ await askPersist(); }
-  p.textContent=(persistState==='granted')?'已开启':(persistState==='unsupported'?'不支持':'未开启');
-  if(b) b.style.display=(persistState==='granted'||persistState==='unsupported')?'none':'';
+  const apk=!!(window.AirsNative&&typeof window.AirsNative.isApk==='function');
+  if(!apk && persistState==='unknown'){ await askPersist(); }
+  if(apk){
+    /* APK 的数据写在应用私有目录（原生存档），根本不吃浏览器配额 */
+    p.textContent='已开启（原生存档）';
+    if(b) b.style.display='none';
+  }else{
+    p.textContent=(persistState==='granted')?'已开启':(persistState==='unsupported'?'不支持':'未开启');
+    if(b) b.style.display=(persistState==='granted'||persistState==='unsupported')?'none':'';
+  }
   if(u){ u.textContent='…'; u.textContent=await storageUsage(); }
   if(s){
     let list=[]; try{ list=await idb.snapList(); }catch(e){}

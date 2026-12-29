@@ -1878,6 +1878,9 @@ input[type="color"]::-moz-color-swatch{border:0;border-radius:9px;}
       <svg viewBox="0 0 24 24"><path d="M8 5.2v13.6L20 12z"/></svg>
     </div>
   </div>
+  <script>/* 首帧就把自定义开屏图贴上去，避免先闪一下默认图 */
+  (function(){try{var u=localStorage.getItem('xinxia_splash_bg');if(u){var i=document.querySelector('#splash .spc-bg');if(i)i.setAttribute('src',u);}}catch(e){}})();
+  </script>
 
   <!-- 桌面 -->
   <div id="home">
@@ -2707,14 +2710,14 @@ input[type="color"]::-moz-color-swatch{border:0;border-radius:9px;}
   </div>
   <div class="mask" id="mask"><div class="sheet" id="sheet"></div></div>
   <div class="toast" id="toast"></div>
-  <input type="file" id="fileImg" accept="image/*" hidden>
-  <input type="file" id="fileStk" accept="image/*" multiple hidden>
+  <input type="file" id="fileImg" accept="image/*,.png,.jpg,.jpeg,.gif,.webp,.bmp,.avif,.heic,.heif" hidden>
+  <input type="file" id="fileStk" accept="image/*,.png,.jpg,.jpeg,.gif,.webp,.bmp,.avif,.heic,.heif" multiple hidden>
   <input type="file" id="fileVid" accept="video/*" hidden>
   <input type="file" id="fileJson" accept=".json,application/json,text/plain,text/*" hidden>
   <input type="file" id="fileTxt" accept=".txt,text/plain" hidden>
   <input type="file" id="fileCardsJson" accept=".json,application/json" hidden>
   <input type="file" id="fileFont" accept=".ttf,.otf,.woff,.woff2" hidden>
-  <input type="file" id="fileSnd" accept="audio/*" hidden>
+  <input type="file" id="fileSnd" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.oga,.opus,.flac,.amr,.wma,.3gp,.ape" hidden>
   <audio id="spMusic" loop preload="auto" playsinline
     src="https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/A4YmbBBDRoStJzx192LcGKVFnpc"></audio>
 </div>
@@ -2979,6 +2982,33 @@ function seed(){
 }
 let _saveTimer=null, _savePending=false, _quotaWarn=false, _storageReady=false;
 let _lastSaved='', _natBakAt=0;
+/* 浏览器给「单个网站」的 localStorage 只有约 5MB（跟手机容量无关，手机还剩几十 GB 也一样会报满）；
+   APK 的 file:///android_asset 来源更常见——直接一行都写不进去。
+   启动时先探一次真实可用量，写不进就整个会话都不再碰 localStorage：
+   数据交给 IndexedDB 与 APK 原生存档，也就不用每次保存失败、每次冷启动都误报「存储已满」。 */
+let LS_CAP=0, _lsProbed=false, _lsDead=false, _lsSilent=false, _lsSkipForce=false, _trimKeep=40;
+function probeLocalStorage(){
+  if(_lsProbed) return LS_CAP;
+  _lsProbed=true;
+  let cap=0, canWrite=false;
+  try{
+    const k='__airs_ls_probe__';
+    const put=n=>{ try{ localStorage.setItem(k,new Array(n+1).join('x')); return true; }catch(e){ return false; } };
+    try{ localStorage.removeItem(k); }catch(_){}
+    if(put(1024)){
+      canWrite=true; cap=1024;
+      /* 从小往大试：localStorage 已经装了东西时只剩一点空间，照样能量出真实可写量，
+         不会因为「连 64KB 都塞不下」就被误判成整套本地存储不能用 */
+      const steps=[8*1024,32*1024,128*1024,512*1024,1024*1024,2048*1024,3200*1024];
+      for(let i=0;i<steps.length;i++){ if(put(steps[i])) cap=steps[i]; else break; }
+    }
+    try{ localStorage.removeItem(k); }catch(_){}
+  }catch(e){ canWrite=false; cap=0; }
+  LS_CAP=cap;
+  _lsDead=!canWrite;             /* 连 1KB 都写不进才算「环境禁写」；接近满只是容量小 */
+  _lsSilent=_lsDead;
+  return cap;
+}
 /* ============ APK 原生文件存储 ============
    APK 里页面跑在 file:///android_asset/index.html，属于「不透明来源」：
    localStorage 常常直接抛异常（以前被统统当成「存储已满」误报），
@@ -3029,28 +3059,41 @@ function storeJSON(){ try{ return JSON.stringify(S); }catch(e){ return ''; } }
    超过阈值时改存「精简快照」：每聊天只留最近 40 条，完整数据交给 IndexedDB / 原生文件。
    这样启动还是秒开，容量跟着数据库/手机存储走，不会再满。 */
 const LS_SOFT_LIMIT=1200000;
-function trimSnapshot(){
+function trimSnapshot(keep){
+  keep=Math.max(4,Number(keep)||Number(_trimKeep)||40);
   try{
     const o={};
     for(const k in S) o[k]=S[k];
     o._trim=1;
     o.chats=(S.chats||[]).map(c=>{
       const n={}; for(const k2 in c) n[k2]=c[k2];
-      n.msgs=(c.msgs||[]).slice(-40);
+      n.msgs=(c.msgs||[]).slice(-keep);
       return n;
     });
     const ac=(S.chats||[]).find(c=>c.id===S.activeChat)||(S.chats||[])[0];
-    o.messages=(ac&&ac.msgs)?ac.msgs.slice(-40):[];
+    o.messages=(ac&&ac.msgs)?ac.msgs.slice(-keep):[];
     o.stickers=(S.stickers||[]).map(t=>t&&t.key?{id:t.id,key:t.key}:{id:t&&t.id,key:t&&t.key,src:''});
     return JSON.stringify(o);
   }catch(e){ return ''; }
 }
+let _splashSide=null;
 function saveNow(){
   _saveTimer=null;
   /* 启动对账还没做完：先憋着，免得把「初始数据」盖掉真正的备份 */
   if(!_storageReady){ _savePending=true; return; }
   _savePending=false;
   const json=storeJSON(), ts=Date.now();
+  /* 开屏图单独留一份小抄：下次进站第一个画面就能用上，不会先闪一下默认图 */
+  try{
+    const sb=(S.settings&&S.settings.splashBg)||'';
+    /* 只给「不太大」的开屏图做首帧小抄（≤420KB）；大图直接不留，免得占掉配额、连设置都存不进 */
+    const side=(sb&&sb.length<=430000)?sb:'';
+    if(_splashSide!==side){
+      _splashSide=side;
+      try{ if(side) localStorage.setItem('xinxia_splash_bg',side); else localStorage.removeItem('xinxia_splash_bg'); }
+      catch(e){ try{ localStorage.removeItem('xinxia_splash_bg'); }catch(e2){} _splashSide=null; }
+    }
+  }catch(e){}
   /* APK：先落原生文件（没有来源配额、容量跟着手机存储走）；
      同时每分钟留一份上一代存档做备份（原生版里 localStorage 的备份键写不进去） */
   let natOk=false;
@@ -3062,7 +3105,11 @@ function saveNow(){
   let locOk=false, lastErr=null;
   let lsJson=json;
   if(json.length>LS_SOFT_LIMIT){ lsJson=trimSnapshot()||json; }
-  try{
+  const cap=probeLocalStorage();
+  /* 快照比这个环境能装下的还大：干脆不写，别每次都撞一次异常、拖慢保存 */
+  const lsSkip=_lsDead || _lsSkipForce || (cap>0 && lsJson.length>cap*0.92);
+  if(lsSkip) _lsSilent=true;   /* 本地快照用不上：启动对账的提示也一并静音 */
+  if(!lsSkip) try{
     const prev=localStorage.getItem(KEY);
     if(prev&&prev.length>200&&prev.length<1800000&&json.length<=LS_SOFT_LIMIT){ try{ localStorage.setItem(BAK,prev); }catch(_){ } }
     localStorage.setItem(KEY,lsJson);
@@ -3075,16 +3122,28 @@ function saveNow(){
         localStorage.removeItem(BAK); localStorage.removeItem(CORRUPT);
         localStorage.setItem(KEY,(json.length>LS_SOFT_LIMIT?(trimSnapshot()||json):json));
         locOk=true; _quotaWarn=false;
-      }catch(e2){ lastErr=e2; }
+      }catch(e2){
+        lastErr=e2;
+        /* 还塞不下：换个更小的快照（每聊天 8 条）先占着，下次启动照样秒开；
+           完整记录一直在本地数据库 / 原生存档里，一条都不少 */
+        try{
+          const tiny=trimSnapshot(8);
+          localStorage.removeItem(BAK); localStorage.removeItem(CORRUPT);
+          if(tiny&&tiny.length<lsJson.length){
+            localStorage.setItem(KEY,tiny);
+            _trimKeep=8; locOk=true; _quotaWarn=false;
+          }
+        }catch(e3){
+          lastErr=e3;
+          /* 真的写不进：这个会话不再碰本地快照，也不弹任何「存储已满」吓人，数据仍在数据库里 */
+          _lsSkipForce=true; _lsSilent=true;
+        }
+      }
     }
   }
-  /* 只有「真配额不足、且原生也存不下」才提示；file:// 被禁写不再误报 */
-  if(!locOk && isQuotaErr(lastErr) && !natOk && !_quotaWarn){
-    _quotaWarn=true;
-    setTimeout(()=>toast('本地存储已满：数据已改存到本地数据库'),60);
-  }
-  /* 时间戳单独写：主键写失败时也要留下「最后保存时间」，重启对账才判得准新旧 */
-  try{ localStorage.setItem(TS_KEY,String(ts)); }catch(_){ }
+  /* 时间戳只在快照真写进去时才更新：否则时间戳会「跑得比内容新」，
+     重启对账就会拿旧快照当最新版，把数据库里的完整记录当成旧数据 */
+  if(locOk){ try{ localStorage.setItem(TS_KEY,String(ts)); }catch(_){ } }
   storeToDb(json,ts);
 }
 /* 高频改动合并成一次写入，避免每次点按都整包序列化 */
@@ -3223,12 +3282,13 @@ async function reconcileStore(){
   }
   /* 1c. 本地只是「精简快照」：数据库那份才是完整的，直接用数据库的 */
   if(localTrim && dbD && hasRealData(dbD)){
-    adoptState(rec.json,dbTs,'已同步完整备份');
+    /* 本地只是 40 条精简快照，数据库里那份才是全量：静默替换，别每次启动都弹一句 */
+    adoptState(rec.json,dbTs,'');
     return;
   }
-  /* 2. 数据库那份更新，且有真实内容：以数据库为准 */
-  if(dbTs>localTs+1500 && hasRealData(dbD)){
-    adoptState(rec.json,dbTs,'已同步最新的本地备份');
+  /* 2. 数据库那份更新（或明显比本地快照完整），且有真实内容：以数据库为准 */
+  if((dbTs>localTs+1500 || rec.json.length>(String(localRaw||'').length*3+1024)) && hasRealData(dbD)){
+    adoptState(rec.json,dbTs,'');
     return;
   }
   /* 3. 本地这份更新：补写进数据库（精简快照不反写，免得把完整记录清成 40 条） */
@@ -3238,15 +3298,31 @@ async function reconcileStore(){
 }
 /* 启动流程里的存储收尾：先对账，再允许写盘 */
 async function storageBoot(){
+  /* 先探本地快照到底能不能写：不能写就别让对账去弹「已同步…」，一进去就弹提示最烦人 */
+  try{ probeLocalStorage(); }catch(e){}
   /* IndexedDB 在 APK 的 file:// 来源上可能既不成功也不报错地挂住，
      所以给对账一个上限，超时也照常开启保存，绝不让写盘一直卡住 */
   try{ await Promise.race([reconcileStore(), new Promise(r=>setTimeout(r,1800))]); }catch(e){}
   _storageReady=true;
   if(_savePending){ saveNow(); }
   else {
-    try{ natSave(storeJSON(),Date.now()); }catch(e){}
-    try{ await idb.setKV(DB_KEY,{json:storeJSON(),ts:Number(localStorage.getItem(TS_KEY)||0)||Date.now()}); }catch(e){}
+    /* 手里这份是空壳（本地快照读不出来、对账也没接上数据库）时，
+       绝不能把它当成「最新状态」写进数据库，否则完整记录会被一行空数据盖掉 */
+    const json=storeJSON();
+    let keep=true;
+    try{ keep=hasRealData(JSON.parse(json)); }catch(e){ keep=false; }
+    if(keep){
+      try{ natSave(json,Date.now()); }catch(e){}
+      try{ await idb.setKV(DB_KEY,{json,ts:Number(localStorage.getItem(TS_KEY)||0)||Date.now()}); }catch(e){}
+    }
   }
+  /* 上一版把整张开屏大图写进了 xinxia_splash_bg 小抄：超过 420KB 的直接删掉，退还配额 */
+  try{
+    const side=localStorage.getItem('xinxia_splash_bg');
+    if(side && side.length>430000) localStorage.removeItem('xinxia_splash_bg');
+  }catch(e){}
+  /* 之前存进去的壁纸/开屏图可能是几 MB 的原图：趁空闲压一次，之后保存就轻了 */
+  try{ slimStoredImgs(); }catch(e){}
   /* 老存档里的音效是整段 dataURL，搬到 IndexedDB 去，别挤占主存储 */
   try{ sndMigrate().then(()=>{ sndWarm(); try{ syncBehav(); }catch(e){} }); }catch(e){}
 }
@@ -3260,7 +3336,24 @@ function adoptState(json,ts,msg){
     localStorage.setItem(TS_KEY,String(ts||Date.now()));
   }catch(e){}
   try{ boot(); renderHome(); renderChips(); renderCards(); }catch(e){}
-  if(msg){ try{ toast(msg); }catch(e){} }
+  if(msg && !_lsSilent){ try{ toast(msg); }catch(e){} }
+}
+/* 存档里的大图瘦身：超过 520KB 的壁纸/聊天背景压到 900px 以内，只做一次 */
+async function slimStoredImgs(){
+  const st=S&&S.settings; if(!st) return;
+  const keys=['homeBg','splashBg','chatBg'];
+  let dirty=false;
+  for(const k of keys){
+    const v=st[k];
+    if(typeof v==='string' && v.slice(0,11)==='data:image/' && v.length>520*1024){
+      const t=await imgFit(v,{max:900,budget:300*1024});
+      if(t&&t.length<v.length*0.9){ st[k]=t; dirty=true; }
+    }
+  }
+  if(dirty){
+    try{ applyStyle(); applySplashBg(); }catch(e){}
+    save();
+  }
 }
 /* 请求系统持久化，避免长期不用被回收 */
 let persistState='unknown';
@@ -3514,14 +3607,74 @@ function fontFormat(dataUrl){
   if(t==='opentype'||t==='otf') return ' format("opentype")';
   return '';
 }
+/* 图片缓存：dataURL 只解码一次，转成 blob URL 复用。
+   直接把上百 KB 的 base64 塞进 CSS 变量/多个 <img>，每次重排都会重新解析字符串，
+   换过壁纸之后整页就会频繁卡顿——这里统一走缓存，值没变就不再碰样式。 */
+let IMG_URLS={};
+function imgBlobUrl(src){
+  if(!src) return '';
+  if(src.slice(0,5)!=='data:') return src;
+  const hit=IMG_URLS[src]; if(hit) return hit;
+  let url=src;
+  try{
+    const m=/^data:([^;,]*)(;base64)?,/i.exec(src);
+    const mime=(m&&m[1])||'image/jpeg';
+    const body=src.slice(m?m[0].length:0);
+    let buf;
+    if(m&&m[2]){
+      const bin=atob(body); buf=new Uint8Array(bin.length);
+      for(let i=0;i<bin.length;i++) buf[i]=bin.charCodeAt(i);
+    } else {
+      buf=new TextEncoder().encode(decodeURIComponent(body));
+    }
+    url=URL.createObjectURL(new Blob([buf],{type:mime}));
+    if(Object.keys(IMG_URLS).length>24) IMG_URLS={};   /* 别无限涨：超了就清一次，用到再建 */
+  }catch(e){ url=src; }
+  IMG_URLS[src]=url;
+  return url;
+}
+/* 大图压到预算内：换壁纸/开屏之后存档里有好几 MB 的 base64，每次保存都要重新序列化，
+   手机上就会一顿一顿。这里统一压到 900px / 约 300KB 以内。 */
+function imgFit(src,opt){
+  return new Promise(resolve=>{
+    const o=opt||{}, max=o.max||900, budget=o.budget||300*1024;
+    if(!src||src.slice(0,5)!=='data:'||src.length<=budget){ resolve(src); return; }
+    try{
+      const im=new Image();
+      im.onload=()=>{
+        try{
+          let w=im.width,h=im.height, sc=Math.min(1,max/Math.max(w,h));
+          let out=src;
+          for(let i=0;i<3;i++){
+            const cv=document.createElement('canvas');
+            cv.width=Math.max(1,Math.round(w*sc)); cv.height=Math.max(1,Math.round(h*sc));
+            cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);
+            out=cv.toDataURL('image/jpeg',i===0?.8:(i===1?.66:.55));
+            if(out.length<=budget) break;
+            sc*=0.82;
+          }
+          resolve(out.length<src.length?out:src);
+        }catch(e){ resolve(src); }
+      };
+      im.onerror=()=>resolve(src);
+      im.src=src;
+    }catch(e){ resolve(src); }
+  });
+}
+let _wallKey=null;
 function applyStyle(){
   const root=$('#root'), st=S.settings;
   const custom=st.fontFamily||st.fontFileFamily||'';
   const stack='-apple-system,BlinkMacSystemFont,"PingFang SC","HarmonyOS Sans SC","MiSans","Noto Sans CJK SC","Microsoft YaHei",system-ui,sans-serif';
   root.style.setProperty('--font', custom?`'${custom}',${stack}`:stack);
   root.style.setProperty('--fs',(st.fontSize||14)+'px');
-  root.style.setProperty('--wall',st.homeBg?`url("${st.homeBg}")`:'none');
-  const hm=$('#home'); if(hm) hm.classList.toggle('wall-on',!!st.homeBg);
+  const wallUrl=st.homeBg?imgBlobUrl(st.homeBg):'';
+  if(wallUrl!==_wallKey){
+    _wallKey=wallUrl;
+    root.style.setProperty('--wall',wallUrl?`url("${wallUrl}")`:'none');
+  }
+  const hm=$('#home'); const wallOn=!!st.homeBg;
+  if(hm && hm.classList.contains('wall-on')!==wallOn) hm.classList.toggle('wall-on',wallOn);
   [['bubbleMe','--bMe','--cMe'],['bubbleThem','--bThem','--cThem']].forEach(([k,vk,ck])=>{
     if(st[k]){ root.style.setProperty(vk,st[k]); root.style.setProperty(ck,contrast(st[k])); }
     else { root.style.removeProperty(vk); root.style.removeProperty(ck); }
@@ -3750,9 +3903,8 @@ function openChatCardGroupSheet(){
   };
   openSheet(`
     <div class="st">字卡库</div>
-    <div class="gc-hint">${names.length?'可多选专属字卡分组，这个聊天只用选中的那几个分组里的专属字卡（通用字卡照常可用）':'还没有专属字卡分组，先去字卡库的「专属字卡」里添加'}</div>
+    <div class="gc-hint">${names.length?'可多选专属字卡分组，这个聊天只用选中的那几个分组里的专属字卡（通用字卡照常可用；不选就只用通用字卡）':'还没有专属字卡分组，先去字卡库的「专属字卡」里添加'}</div>
     <div class="gc-list" id="cgList">
-      ${rowOf('__none','全部字卡（不指定）','',!sel.size)}
       ${names.map(n=>{
         const cnt=S.cards.filter(c=>cardScopeOf(c)==='exclusive'&&c.group===n).length;
         return rowOf(n,n,cnt+' 张',sel.has(n));
@@ -3764,8 +3916,7 @@ function openChatCardGroupSheet(){
     const paint=()=>{
       if(!box) return;
       [].slice.call(box.querySelectorAll('[data-cg]')).forEach(row=>{
-        const k=row.dataset.cg;
-        row.classList.toggle('on', k==='__none' ? !sel.size : sel.has(k));
+        row.classList.toggle('on', sel.has(row.dataset.cg));
       });
     };
     const commit=()=>{
@@ -3777,15 +3928,15 @@ function openChatCardGroupSheet(){
     if(box) box.addEventListener('click',e=>{
       const row=e.target.closest('[data-cg]'); if(!row) return;
       const k=row.dataset.cg;
-      if(k==='__none') sel.clear();
-      else if(sel.has(k)) sel.delete(k); else sel.add(k);
+      if(!k) return;
+      if(sel.has(k)) sel.delete(k); else sel.add(k);
       commit(); paint();
     });
     const ok=$('#cgOk');
     if(ok) ok.addEventListener('click',()=>{
       commit(); closeSheet();
       const n=[...sel].length;
-      toast(n?('已指定 '+n+' 个分组'):'已改为使用全部字卡');
+      toast(n?('已指定 '+n+' 个分组'):'已改为只用通用字卡');
     });
   });
 }
@@ -4594,11 +4745,12 @@ function pushMsg(m){
     appendMsgNode(m);
     /* 人在聊天页、App 却在后台（或锁屏）：以前这条分支完全不发通知，所以切后台收不到提示 */
     if(m.role==='them'&&!fg){ try{ notify(m); }catch(e){} }
+    /* 停在聊天列表（没进具体聊天）收到对方消息：也给一条顶部横幅 */
+    if(m.role==='them'&&!chatPageVisible()){ popHint(m); }
   }
   else if(m.role==='them'){
     notify(m);
-    if(!currentApp) showHomePop(m);
-    else showBanner(m);
+    popHint(m);
   }
   if(m.role==='them'&&currentApp==='chat') refreshUnreadUI();
   const _lp=$('#chatListPage');
@@ -5428,8 +5580,9 @@ function emoPanelHTML(){
   if(emoTab==='emoji'){
     const list=emoList();
     return `<div class="emo-grid">`
+      + `<button class="emo-add" id="emoAddEmo" type="button">+</button>`
       + list.map((e,idx)=>`<div class="emo-i${emoSelEmo.has(e)?' sel':''}" data-e="${esc(e)}" role="button">${e}<button class="emo-x" data-emodel="${idx}" type="button">✕</button></div>`).join('')
-      + `<button class="emo-add" id="emoAddEmo" type="button">+</button></div>`
+      + `</div>`
       + emoBarHTML();
   }
   const list=stkList();
@@ -5529,25 +5682,36 @@ function addEmojiChars(str){
   if(!added){ toast('已经在里面了'); return; }
   save(); paintEmoPanel(); toast('已添加 '+added+' 个');
 }
-function readStickerFile(file){
+/* 兜底压缩：只在 IndexedDB 写不进去时用一次，保证大图也能收下 */
+function shrinkDataUrl(src,max,q){
   return new Promise(resolve=>{
-    if(!file||!/^image\//.test(file.type)||file.size>1200*1024) return resolve(null);
-    const isGif=/gif|webp/i.test(file.type)||/\.(gif|webp)$/i.test(file.name||'');
-    const r=new FileReader();
-    r.onload=()=>{
-      if(isGif) return resolve(r.result);   // 动图原样保留，才能留住动画
+    try{
+      const wantPng=/^data:image\/(png|webp|gif)/i.test(src||'');
       const img=new Image();
       img.onload=()=>{
-        const sc=Math.min(1,200/Math.max(img.width,img.height));
-        const cv=document.createElement('canvas');
-        cv.width=Math.max(1,Math.round(img.width*sc));
-        cv.height=Math.max(1,Math.round(img.height*sc));
-        cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
-        resolve(cv.toDataURL('image/png'));   // PNG 画布，保留透明底
+        try{
+          const sc=Math.min(1,(max||900)/Math.max(img.width||1,img.height||1));
+          const cv=document.createElement('canvas');
+          cv.width=Math.max(1,Math.round((img.width||1)*sc));
+          cv.height=Math.max(1,Math.round((img.height||1)*sc));
+          cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
+          resolve(cv.toDataURL(wantPng?'image/png':'image/jpeg',q||0.8));
+        }catch(e){ resolve(''); }
       };
-      img.onerror=()=>resolve(null);
-      img.src=r.result;
-    };
+      img.onerror=()=>resolve('');
+      img.src=src;
+    }catch(e){ resolve(''); }
+  });
+}
+function readStickerFile(file){
+  return new Promise(resolve=>{
+    if(!file) return resolve(null);
+    const isImg=/^image\//.test(file.type)||/\.(png|jpe?g|gif|webp|bmp|avif|heic|heif)$/i.test(file.name||'');
+    if(!isImg) return resolve(null);
+    /* 表情包/贴纸不设任何体积上限：gif、webp 动图、几 MB 的大图都原样收下，
+       既不能压成一帧把动画弄没，也不能缩图把清晰度弄没 */
+    const r=new FileReader();
+    r.onload=()=>resolve(r.result);   // 原封不动地存原始数据
     r.onerror=()=>resolve(null);
     r.readAsDataURL(file);
   });
@@ -5561,7 +5725,12 @@ async function addStickerFiles(files){
     if(!src){ bad++; continue; }
     const id='s_'+uid();
     const okIdb=await stkPut(id,src);
-    S.stickers.push(okIdb?{id,key:stkKey(id)}:{id,src});
+    /* 数据库没写进去、又不能把几 MB 的图塞进快照时：就地压一次再收下，绝不因为"太大"拒绝 */
+    let finalSrc=src;
+    if(!okIdb && src.length>900*1024){
+      finalSrc=await shrinkDataUrl(src,900,0.8)||src;
+    }
+    S.stickers.push(okIdb?{id,key:stkKey(id)}:{id,src:finalSrc});
     try{ save(); added++; }catch(e){ S.stickers.pop(); full++; }
   }
   paintEmoPanel();
@@ -6123,7 +6292,7 @@ let installPrompt=null;
       id:location.pathname,
       name:'Airs', short_name:'Airs', description:'Airs · 桌面式聊天空间',
       start_url:start, scope:location.pathname.replace(/[^/]*$/,''),
-      display:'browser',
+      display:'standalone', display_override:['standalone'],
       background_color:'#f2f2f5', theme_color:'#f2f2f5', lang:'zh-CN',
       prefer_related_applications:false,
       categories:['social','lifestyle'],
@@ -6513,8 +6682,8 @@ function cardPool(cid){
   const bindSet=new Set(bind);
   const list=S.cards.filter(c=>{
     if(c.blocked || blockedGroups.has(c.group) || !c.text.trim()) return false;
-    /* 聊天里指定了专属字卡分组时，只留选中分组的专属字卡（通用字卡照常可用） */
-    if(bindSet.size && cardScopeOf(c)==='exclusive' && !bindSet.has(c.group)) return false;
+    /* 专属字卡只在这个聊天明确选中了它所在的分组时才用；默认一个都不选＝只用通用字卡 */
+    if(cardScopeOf(c)==='exclusive' && !bindSet.has(c.group)) return false;
     return true;
   });
   if(list.length) return list;
@@ -6777,6 +6946,8 @@ function flushMissedActive(limit){
     if(currentApp==='chat'){ S.messages.slice(-n).forEach(appendMsgNode); if(!chatPageVisible()) refreshUnreadUI(); }
     else renderHome();
     if(last) notify(last);
+    /* 回到前台补齐的这批消息，最后一条同样给站内弹窗，不然用户只看到列表多了几条 */
+    if(last) popHint(last);
     if(document.visibilityState==='visible'&&currentApp==='chat') scrollBottom();
   }
   return n;
@@ -7014,22 +7185,112 @@ function openChatMenu(){
 $('#chatMenu').addEventListener('click',openChatMenu);
 
 /* ============ 通知 / 音效 ============ */
+function notifIcon(){
+  const a=String(S.settings.partnerAvatar||'');
+  return /^https?:/i.test(a)?a:'https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/TQj4bZijQo2ct9x5P6vcJG42nSe';
+}
+/* 点通知 → 回到这个聊天 */
+function notifTap(m){
+  try{ window.focus(); }catch(e){}
+  try{ if(m&&m.cid){ openChatOf(m.cid); return; } }catch(e){}
+  try{
+    if(m&&m.sender){
+      const c=(S.chats||[]).filter(x=>!x.group).find(x=>x.sender===m.sender);
+      if(c){ openChatOf(c.id); return; }
+    }
+  }catch(e){}
+  try{ if(S.activeChat) openChatOf(S.activeChat); }catch(e){}
+}
 function notify(m){
   if(!S.settings.notifyOn) return;
   const mem=memberOf(m.sender);
   const title=S.settings.groupOn&&mem?mem.name:(S.settings.partnerName||'消息');
   const body=notifBody(m);
+  /* 只有「真盯着当前这个聊天页」（前台 + 有焦点）才不打扰；
+     停在聊天列表、别的应用里、切后台、锁屏，一律照推系统通知 */
+  const staring=(document.visibilityState==='visible' && document.hasFocus() && currentApp==='chat' && chatPageVisible());
+  if(staring) return;
   /* APK：走系统通知栏（WebView 没有 Notification 接口） */
   if(window.AirsNative&&typeof AirsNative.notify==='function'){
-    /* 只有真人在聊天页里看着的时候不打扰；切到后台(失焦)照样推 */
-    if(document.visibilityState==='visible'&&document.hasFocus()&&currentApp==='chat') return;
-    try{ AirsNative.notify(title,body); }catch(e){}
-    return;
+    try{ AirsNative.notify(title,body); return; }catch(e){}
   }
-  if(!('Notification' in window) || Notification.permission!=='granted') return;
-  if(document.visibilityState==='visible' && currentApp==='chat') return;
-  try{ new Notification(title,{body, silent:true, tag:'xinxia'}); }catch(e){}
+  /* 每个会话一个通知位：新消息顶掉旧的那条并重新提醒，不会因为同一个 tag 把通知"吃掉" */
+  const tag='airs-'+(m&&m.cid?m.cid:(S.activeChat||'main'));
+  const opt={body:body,tag:tag,renotify:true,icon:notifIcon(),badge:notifIcon(),silent:false};
+  let ok=false;
+  /* 手机浏览器（Chrome/华为/小米/QQ/微信内置）基本都在这里抛 TypeError：
+     Notification() 构造器在移动端不支持，必须先有 service worker 用 showNotification */
+  if(!_nDead && 'Notification' in window && Notification.permission==='granted'){
+    try{
+      const n=new Notification(title,Object.assign({timestamp:Date.now()},opt));
+      n.onclick=function(){ try{ notifTap(m); }catch(e){} try{ n.close(); }catch(e){} };
+      ok=true;
+    }catch(e){ _nDead=true; ok=false; }
+  }
+  if(!ok && ('serviceWorker' in navigator)){
+    try{
+      /* 用 ready（已激活并接管页面）再发，避免拿到还在 installing 的注册时抛 InvalidStateError */
+      navigator.serviceWorker.ready.then(function(r){
+        if(!r||!r.showNotification) return;
+        r.showNotification(title,opt).then(function(){ _nSwOK=true; }).catch(function(){});
+      }).catch(function(){});
+      ok=!!_nSwOK;
+    }catch(e){}
+  }
+  /* 真弹不出来（移动端浏览器限制 / 没装 SW / 权限被拒）：震动 + 提示音 + 站内横幅，别让消息悄无声息 */
+  if(!ok) fallbackAlert(m);
 }
+let _nDead=false, _nHinted=false, _swReg=null, _nSwOK=false;
+function fallbackAlert(m){
+  try{ if(navigator.vibrate) navigator.vibrate([130,70,130]); }catch(e){}
+  try{ playSound(); }catch(e){}
+  try{ popHint(m); }catch(e){}
+  try{
+    document.title='● '+(S.settings.partnerName||'Airs')+' 新消息';
+    setTimeout(function(){ try{ document.title='Airs'; }catch(e){} },6000);
+  }catch(e){}
+  if(!_nHinted){
+    _nHinted=true;
+    try{ toast('手机浏览器不允许网页弹系统通知，已用震动+站内提醒代替'); }catch(e){}
+  }
+}
+/* 如果同目录放了 sw.js，就借它走 showNotification —— 这是手机上唯一能弹真通知的网页路子 */
+(function(){
+  try{
+    if(!/^https?:/i.test(location.protocol)) return;
+    if(!('serviceWorker' in navigator)) return;
+    fetch('sw.js',{method:'HEAD'}).then(function(r){
+      if(!r||!r.ok) return;
+      return navigator.serviceWorker.register('sw.js').then(function(reg){
+        _swReg=reg;
+        if(reg.active) return;
+        return new Promise(function(res){
+          const w=reg.installing||reg.waiting;
+          if(!w) return res();
+          w.addEventListener('statechange',function(){ if(w.state==='activated') res(); });
+          setTimeout(res,2500);
+        });
+      });
+    }).catch(function(){});
+  }catch(e){}
+})();
+/* 权限还停在"询问"：用户第一次点屏幕（真手势）时就要下来，否则永远拿不到通知 */
+(function(){
+  let asked=false;
+  function ask(){
+    if(asked) return; asked=true;
+    try{
+      if(!('Notification' in window)) return;
+      if(Notification.permission!=='default') return;
+      if(!(S.settings&&(S.settings.notifyOn||S.settings.keepAlive))) return;
+      Notification.requestPermission().then(function(p){
+        if(p==='granted') toast('系统通知已开启');
+      }).catch(function(){});
+    }catch(e){}
+  }
+  document.addEventListener('pointerdown',ask,{once:true,passive:true});
+  document.addEventListener('keydown',ask,{once:true});
+})();
 /* 通知栏正文：没文字的消息（表情、邀请卡、转账、语音等）给个人话兜底，别推一条空白通知 */
 function notifBody(m){
   if(!m) return '';
@@ -7250,6 +7511,15 @@ document.addEventListener('visibilitychange',()=>{
 });
 window.addEventListener('focus',()=>onBackToForeground());
 window.addEventListener('pageshow',()=>onBackToForeground());
+/* 站内新消息弹窗的唯一入口：主屏弹胶囊卡，其它页面弹顶部横幅，正在看的聊天页不打扰 */
+function popHint(m){
+  if(!m) return;
+  try{ if(currentApp==='chat'&&chatPageVisible()) return; }catch(e){}
+  try{
+    if(!currentApp){ hideBanner(); showHomePop(m); }
+    else { hideHomePop(); showBanner(m); }
+  }catch(e){}
+}
 let bnTimer=null;
 function showBanner(m){
   const bn=document.getElementById('banner');
@@ -8165,7 +8435,24 @@ function afterSetting(key){
   if(key==='activeOn') scheduleActive();
   if(key==='notifyOn' && S.settings.notifyOn){
     if(window.AirsNative&&AirsNative.requestNotifPermission){ try{ AirsNative.requestNotifPermission(); }catch(e){} }
-    else if('Notification' in window && Notification.permission==='default'){ Notification.requestPermission(); }
+    else if('Notification' in window){
+      if(Notification.permission==='granted'){ toast('系统通知已开启'); }
+      else if(Notification.permission==='denied'){ toast('通知被系统禁止了：手机设置 → 通知 → Airs 里打开'); }
+      else{
+        let done=false;
+        const fb=function(){
+          if(done) return; done=true;
+          toast(Notification.permission==='granted'?'系统通知已开启':'通知权限没授予：手机设置 → 通知 → Airs 里打开');
+        };
+        try{
+          Notification.requestPermission().then(function(pp){
+            if(done) return; done=true;
+            toast(pp==='granted'?'系统通知已开启':'通知权限没给，收不到系统提醒');
+          }).catch(fb);
+        }catch(e){ fb(); }
+        setTimeout(fb,1500);
+      }
+    }
   }
   if(key==='keepAlive') toggleKeepAlive();
   if(key==='soundRandom'||key==='soundOn') syncBehav();
@@ -8220,7 +8507,11 @@ $('#sndTest').addEventListener('click',()=>playSound());
 $('#fileSnd').addEventListener('change',e=>{
   const f=e.target.files[0]; if(!f) return;
   const name=String(f.name||'');
-  const okType=/^audio\//i.test(String(f.type||''))||/\.(mp3|m4a|aac|wav|ogg|oga|opus|flac|amr|wma|3gp|ape)$/i.test(name);
+  const mime=String(f.type||'').toLowerCase();
+  const extOk=/\.(mp3|m4a|aac|wav|ogg|oga|opus|flac|amr|wma|3gp|ape)$/i.test(name);
+  /* 有些安卓选择器给的 MIME 是空串或 application/octet-stream，只要扩展名对就放行 */
+  const blindMime=!mime||mime==='application/octet-stream'||mime==='binary/octet-stream';
+  const okType=/^audio\//i.test(mime)||extOk||blindMime;
   if(!okType){ toast('这不是音频文件，换一个试试'); e.target.value=''; return; }
   if(f.size>24*1024*1024){ toast('音效文件请控制在 24MB 以内'); e.target.value=''; return; }
   const r=new FileReader();
@@ -8247,7 +8538,9 @@ function pickImage(cb,max){
         cv.width=Math.round(img.width*scale);
         cv.height=Math.round(img.height*scale);
         cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
-        cb(cv.toDataURL('image/jpeg',.82));
+        /* 不再按体积二次压缩：只按像素上限缩放一次，图片多大就多大，不因为"文件太大"降质 */
+        const out=cv.toDataURL('image/jpeg',.86);
+        cb(out);
       };
       img.src=r.result;
     };
@@ -9202,7 +9495,7 @@ function presetListHTML(mode){
   const list=S.presets||[];
   if(!list.length) return '<div class="ps-empty">还没有保存的预设</div>';
   return '<div class="ps-list">'+list.map(p=>`<div class="ps-i" ${mode==='use'?`data-psuse="${p.id}"`:''}>
-      <span class="th" ${p.homeBg?`style="background-image:url('${p.homeBg}')"`:''}></span>
+      <span class="th" ${p.homeBg?`style="background-image:url('${imgBlobUrl(p.homeBg)}')"`:''}></span>
       <span class="nm2">${esc(p.name||'预设')}</span>
       ${mode==='del'?(p.builtin?'<span class="dl-in">内置</span>':`<button class="dl" data-psdel="${p.id}" type="button">删除</button>`):''}
     </div>`).join('')+'</div>';
@@ -9479,6 +9772,7 @@ function playSplash(){
   if(!cur) return;
   const node=cur.cloneNode(true);
   node.classList.remove('hide','exit');
+  node.style.display=''; node.style.visibility=''; node.style.pointerEvents='';
   cur.replaceWith(node);
   clearTimeout(spStopT); clearTimeout(spWaitT); clearTimeout(spExitT);
   const au0=document.getElementById('spMusic');
@@ -9619,8 +9913,8 @@ function renderIconPage(){
   if(!grid) return;
   const st=S.settings;
   const pv1=$('#homeBgPv'), pv2=$('#splashBgPv');
-  if(pv1) pv1.style.backgroundImage=st.homeBg?`url("${st.homeBg}")`:'';
-  if(pv2) pv2.style.backgroundImage=st.splashBg?`url("${st.splashBg}")`:'';
+  if(pv1) pv1.style.backgroundImage=st.homeBg?`url("${imgBlobUrl(st.homeBg)}")`:'';
+  if(pv2) pv2.style.backgroundImage=st.splashBg?`url("${imgBlobUrl(st.splashBg)}")`:'';
   const c1=$('#homeBgClr'), c2=$('#splashBgClr');
   if(c1) c1.style.display=st.homeBg?'grid':'none';
   if(c2) c2.style.display=st.splashBg?'grid':'none';
@@ -9638,8 +9932,9 @@ function renderIconPage(){
   }).join('');
 }
 function applySplashBg(){
-  const sp=document.querySelector('.spc-bg');
-  if(sp) sp.src=S.settings.splashBg||sp.dataset.def||sp.src;
+  const sp=document.querySelector('.spc-bg'); if(!sp) return;
+  const want=S.settings.splashBg?imgBlobUrl(S.settings.splashBg):(sp.dataset.def||'');
+  if(want && sp.getAttribute('src')!==want) sp.setAttribute('src',want);
 }
 const BOOT_PS_FLAG='xinxia_preset_booted';
 function bootPresetLogic(){
@@ -10407,5 +10702,6 @@ function initDouyin(){
 }
 
 </script>
+
 </body>
 </html>

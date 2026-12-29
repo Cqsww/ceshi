@@ -503,6 +503,10 @@ input[type="color"]::-moz-color-swatch{border:0;border-radius:9px;}
   stroke-linecap:round;stroke-linejoin:round;}
 .plus-i.void{visibility:hidden;}
 .bubble .mimg{display:block;max-width:196px;max-height:240px;border-radius:11px;}
+.bubble .mimg.draw{max-width:208px;max-height:250px;border-radius:12px;background:#fffdf7;
+  box-shadow:0 6px 18px rgba(18,22,48,.18);transform:rotate(-1.2deg)}
+.msg.drawmsg .bubble{padding:0;background:transparent;box-shadow:none;border-radius:14px}
+.msg.drawmsg .bubble .mimg.draw{max-width:212px}
 .bubble .sticker{font-size:32px;line-height:1.15;padding:1px;}
 .msticker{display:block;max-width:100px;max-height:100px;border-radius:10px;}
 .msg .bubble:has(.sticker),.msg .bubble:has(.msticker){background:transparent;box-shadow:none;padding:0;}
@@ -1778,6 +1782,78 @@ input[type="color"]::-moz-color-swatch{border:0;border-radius:9px;}
 .dy-colors{display:flex;gap:10px;flex-wrap:wrap}
 .dy-color{width:38px;height:38px;border-radius:50%;cursor:pointer;border:2px solid transparent}
 .dy-color.on{border-color:var(--text)}
+
+/* ============ 画一画：自己画 / 对方画 ============ */
+.dp{position:absolute;left:0;right:0;bottom:0;top:auto;height:75%;z-index:190;
+  display:flex;flex-direction:column;
+  background:var(--bg);color:var(--text);
+  border-radius:24px 24px 0 0;
+  box-shadow:0 -12px 38px rgba(18,22,48,.24);
+  transform:translateY(102%);visibility:hidden;
+  transition:transform .32s cubic-bezier(.32,.72,0,1),visibility .32s;}
+.dp.on{transform:none;visibility:visible}
+.dp::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:100vh;
+  background:rgba(12,14,22,.34);opacity:0;pointer-events:none;transition:opacity .3s}
+.dp.on::before{opacity:1;pointer-events:auto}
+.dp-head{flex:0 0 auto;display:flex;align-items:center;gap:10px;
+  padding:14px 14px 8px}
+.dp-x{flex:0 0 auto;width:34px;height:34px;border:0;border-radius:50%;background:var(--field);
+  color:var(--text);font:inherit;font-size:15px;line-height:1;display:grid;place-items:center;cursor:pointer;
+  transition:background .2s,color .2s}
+.dp-x.warn{background:#ffe1e7;color:#c2183c;width:auto;padding:0 11px;border-radius:15px;
+  font-size:calc(var(--fs) - 3px)}
+.dp-title{flex:1;min-width:0;text-align:center;font-size:calc(var(--fs) + 1px);font-weight:600;
+  letter-spacing:.5px;white-space:nowrap;overflow:hidden}
+.dp-title small{display:block;font-weight:400;font-size:calc(var(--fs) - 4px);color:var(--sub);
+  margin-top:2px;letter-spacing:.2px}
+.dp-send{flex:0 0 auto;border:0;border-radius:17px;background:#fe2c55;color:#fff;font:inherit;
+  font-size:calc(var(--fs) - 1px);font-weight:600;letter-spacing:.5px;padding:8px 15px;cursor:pointer;
+  box-shadow:0 3px 12px rgba(254,44,85,.28)}
+.dp-send:active{transform:scale(.96)}
+.dp-stage{flex:1;min-height:0;min-width:0;padding:2px 14px 6px;display:flex}
+.dp-paper{position:relative;flex:1;min-width:0;border-radius:20px;overflow:hidden;background:#fffdf7;
+  box-shadow:0 10px 30px rgba(18,22,48,.13),inset 0 0 0 1px rgba(24,28,52,.06)}
+.dp-paper::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background-image:radial-gradient(rgba(96,86,66,.10) 1px,transparent 1.2px);background-size:24px 24px;opacity:.7}
+#dpCanvas{position:absolute;inset:0;width:100%;height:100%;z-index:2;display:block;
+  touch-action:none;cursor:crosshair}
+.dp-hint{position:absolute;left:0;right:0;bottom:14px;text-align:center;z-index:3;pointer-events:none;
+  color:#c0b8a8;font-size:calc(var(--fs) - 2px);letter-spacing:1px;transition:opacity .35s}
+.dp-hint.off{opacity:0}
+.dp-tools{flex:0 0 auto;padding:2px 14px calc(env(safe-area-inset-bottom,0px) + 10px)}
+.dp-colorbar{display:flex;align-items:center;gap:9px;padding:2px 0 9px}
+.dp-colors{flex:1;min-width:0;display:flex;align-items:center;gap:9px;overflow-x:auto;
+  padding:2px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.dp-colorbar .dp-sw.add{flex:0 0 auto}
+.dp-colors::-webkit-scrollbar{display:none}
+.dp-sw{flex:0 0 auto;width:27px;height:27px;padding:0;border:0;border-radius:50%;cursor:pointer;
+  background:var(--c);box-shadow:inset 0 0 0 1.5px rgba(20,20,35,.10),0 2px 6px rgba(18,22,48,.14);
+  transition:transform .16s,box-shadow .16s}
+.dp-sw.on{transform:scale(1.16);
+  box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.45),0 0 0 2px #fff,0 0 0 4px #fe2c55}
+.dp-sw.add{background:var(--card);color:var(--sub);font-size:20px;line-height:1;font-family:inherit;
+  display:grid;place-items:center;border:1.5px dashed rgba(120,120,140,.45);box-shadow:none}
+.dp-bar{display:flex;align-items:center;gap:8px}
+.dp-sizes{display:flex;gap:4px;background:var(--field);border-radius:13px;padding:3px;flex:0 0 auto}
+.dp-size{width:36px;height:30px;border:0;border-radius:10px;background:transparent;cursor:pointer;
+  display:grid;place-items:center}
+.dp-size i{display:block;border-radius:50%;background:var(--text)}
+.dp-size.on{background:var(--card);box-shadow:0 2px 6px rgba(18,22,48,.14)}
+.dp-acts{flex:1;display:flex;justify-content:flex-end;gap:6px;min-width:0}
+.dp-act{border:0;background:var(--field);color:var(--text);font:inherit;
+  font-size:calc(var(--fs) - 2px);border-radius:13px;padding:7px 10px;cursor:pointer;
+  white-space:nowrap;display:flex;align-items:center;gap:3px}
+.dp-act.on{background:#ffe0e6;color:#c2183c}
+.dp-act:disabled{opacity:.38}
+#dpColorPick{position:absolute;width:0;height:0;opacity:0;pointer-events:none;left:-99px;top:-99px}
+.dp-tip{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 4px);transform:translateX(-50%);
+  z-index:4;background:rgba(20,20,30,.78);color:#fff;font-size:calc(var(--fs) - 3px);
+  padding:7px 13px;border-radius:14px;opacity:0;pointer-events:none;transition:opacity .22s;white-space:nowrap}
+.dp-tip.on{opacity:1}
+
+#app-douyin .msg.drawmsg .bubble,#app-douyin .msg.drawmsg .bubble .mimg{background:transparent}
+#app-douyin .msg.drawmsg .bubble{background:transparent;border-radius:14px;box-shadow:none;padding:0;color:inherit}
+#app-douyin .msg.drawmsg .bubble .mimg.draw{max-width:212px;box-shadow:0 6px 18px rgba(18,22,48,.18)}
 </style>
 </head>
 <body>
@@ -2460,7 +2536,7 @@ input[type="color"]::-moz-color-swatch{border:0;border-radius:9px;}
           <div class="row"><div class="lb">概率</div><input class="inp num" type="number" min="0" max="100" step="5" data-set="quoteRate" data-type="num"><span class="unit">%</span></div>
           <div class="row"><div class="lb">学我说话</div><label class="switch"><input type="checkbox" data-set="echoOn" data-type="switch"></label></div>
           <div class="row"><div class="lb">概率</div><input class="inp num" type="number" min="0" max="100" step="5" data-set="echoRate" data-type="num"><span class="unit">%</span></div>
-          <div class="row"><div class="lb">通知<span id="notifPerm" style="font-size:11px;color:var(--sub);margin-left:6px"></span></div><label class="switch"><input type="checkbox" data-set="notifyOn" data-type="switch"></label></div>
+          <div class="row"><div class="lb">通知</div><label class="switch"><input type="checkbox" data-set="notifyOn" data-type="switch"></label></div>
           <div class="row"><div class="lb">后台保活</div><label class="switch"><input type="checkbox" data-set="keepAlive" data-type="switch"></label></div>
         </div>
 
@@ -2470,6 +2546,7 @@ input[type="color"]::-moz-color-swatch{border:0;border-radius:9px;}
           <div class="row"><div class="lb">梦角答应邀请</div><input class="inp num" type="number" min="0" max="100" step="5" data-set="inviteAccept" data-type="num"><span class="unit">%</span></div>
           <div class="row"><div class="lb">梦角发起语音通话</div><input class="inp num" type="number" min="0" max="100" step="1" data-set="callVoiceRate" data-type="num"><span class="unit">%</span></div>
           <div class="row"><div class="lb">梦角发起视频通话</div><input class="inp num" type="number" min="0" max="100" step="1" data-set="callVideoRate" data-type="num"><span class="unit">%</span></div>
+          <div class="row"><div class="lb">梦角主动画画</div><input class="inp num" type="number" min="0" max="100" step="5" data-set="drawRate" data-type="num"><span class="unit">%</span></div>
         </div>
 
         <div class="sec">弹窗</div>
@@ -2708,6 +2785,37 @@ input[type="color"]::-moz-color-swatch{border:0;border-radius:9px;}
       <svg viewBox="0 0 24 24"><path d="M14.6 6.6a9.3 9.3 0 0 1 4.6 3.2"/><path d="M4 14.8a9.4 9.4 0 0 1 3.2-6.6l2.4 2.4-1 2.2 2.6 2.6 2.2-1 2.4 2.4a9.4 9.4 0 0 1-11.8-2z"/></svg>
     </button>
   </div>
+  
+<!-- ===== 画一画：自己画 / 对方画 ===== -->
+<div class="dp" id="drawPad">
+  <div class="dp-head">
+    <button class="dp-x" id="dpClose" aria-label="关闭">✕</button>
+    <div class="dp-title">画一画<small>选个颜色，画完发给 TA</small></div>
+    <button class="dp-send" id="dpSendBtn">发送</button>
+  </div>
+  <div class="dp-stage">
+    <div class="dp-paper" id="dpPaper">
+      <canvas id="dpCanvas"></canvas>
+      <div class="dp-hint" id="dpHint">用手指画点什么吧</div>
+    </div>
+  </div>
+  <div class="dp-tools">
+    <div class="dp-colorbar">
+      <div class="dp-colors" id="dpColors"></div>
+      <button class="dp-sw add" id="dpAddColor" aria-label="自定义颜色">+</button>
+    </div>
+    <div class="dp-bar">
+      <div class="dp-sizes" id="dpSizes"></div>
+      <div class="dp-acts">
+        <button class="dp-act" id="dpEraser">橡皮</button>
+        <button class="dp-act" id="dpUndo">撤销</button>
+        <button class="dp-act" id="dpClear">清空</button>
+      </div>
+    </div>
+  </div>
+  <input type="color" id="dpColorPick" value="#1c1c1e" aria-label="自定义颜色">
+</div>
+
   <div class="mask" id="mask"><div class="sheet" id="sheet"></div></div>
   <div class="toast" id="toast"></div>
   <input type="file" id="fileImg" accept="image/*,.png,.jpg,.jpeg,.gif,.webp,.bmp,.avif,.heic,.heif" hidden>
@@ -2819,6 +2927,7 @@ const DEFS={
     callRate:10,
     callVoiceRate:5,
     callVideoRate:5,
+    drawRate:10,
     inviteAccept:70,
     pCard:84, pStk:9, pEmo:7,
     lateOn:true,
@@ -3325,8 +3434,6 @@ async function storageBoot(){
   try{ slimStoredImgs(); }catch(e){}
   /* 老存档里的音效是整段 dataURL，搬到 IndexedDB 去，别挤占主存储 */
   try{ sndMigrate().then(()=>{ sndWarm(); try{ syncBehav(); }catch(e){} }); }catch(e){}
-  /* 通知点进来带着 ?chat=&mid=：等存档就位后直达那条消息 */
-  setTimeout(function(){ try{ airsDeepLink(); }catch(e){} },240);
 }
 function adoptState(json,ts,msg){
   let next=null;
@@ -3819,6 +3926,7 @@ function chatPreview(c){
   const m=ms.length?ms[ms.length-1]:null;
   if(!m) return '还没有消息';
   if(m.kind==='sparkInvite'||m.kind==='sparkAccept') return '[聊天火花]';
+  if(m.kind==='img') return m.draw?'[画了一张画]':'[图片]';
   if(m.kind==='sticker') return m.src?'[表情包]':(m.text||'[emoji]');
   if(m.kind==='transfer') return '[转账]';
   if(m.kind==='checkin') return '[查岗]';
@@ -4162,6 +4270,7 @@ function renderHome(){
     if(last.kind==='invite') lastTxt=`${who} 邀请你${last.inv||'一起'}：${last.text||''}`;
     else if(last.kind==='transfer') lastTxt=`${who} 转账给你 ${last.amount||''}`;
     else if(last.kind==='call') lastTxt=`${who} 发起${last.callType==='video'?'视频':'语音'}通话`;
+    else if(last.kind==='img') lastTxt=`${who} ${last.draw?'画了一张画':'发来一张图片'}`;
     else if(last.src) lastTxt=`${who} 发来一条${last.kind==='image'?'图片':last.kind==='video'?'视频':last.kind==='voice'?'语音':last.kind==='audio'?'音频':'附件'}`;
     else lastTxt=`${who}：${last.text||''}`;
   }
@@ -4272,6 +4381,7 @@ function tickClock(){
 /* ============ 导航 ============ */
 let currentApp=null;
 function openApp(id){
+  if(typeof DRAW!=='undefined'&&DRAW.open){ try{ closeDrawPad(); }catch(e){} }
   if(currentApp&&currentApp!==id) document.querySelectorAll('.subpage').forEach(el=>el.classList.remove('on'));
   currentApp=id;
   hideBanner(); hideHomePop();
@@ -4402,7 +4512,7 @@ function spkCard(m){
 function msgBody(m){
   const k=m.kind;
   if(k==='sparkInvite'||k==='sparkAccept') return spkCard(m);
-  if(k==='img') return `<img class="mimg" ${m.key?`data-key="${m.key}"`:``} src="${m.src||''}" alt="">`;
+  if(k==='img') return `<img class="mimg${m.draw?' draw':''}" ${m.key?`data-key="${m.key}"`:``} src="${m.src||''}" alt="">`;
   if(k==='video') return `<video class="mimg" ${m.key?`data-key="${m.key}"`:''} src="${m.src||''}" controls playsinline></video>`;
   if(k==='sticker') return (m.key||m.src)?`<img class="msticker"${m.key?` data-key="${m.key}"`:''} src="${m.src||''}" alt="">`:`<div class="sticker">${esc(m.text)}</div>`;
   if(k==='pick'){
@@ -4464,7 +4574,7 @@ function msgHTML(m,cont,noReply){
     <button class="act" data-act="reply" title="回复"><svg viewBox="0 0 24 24"><path d="M9.5 6.5L4 12l5.5 5.5"/><path d="M4 12h9.2a6.3 6.3 0 0 1 6.3 6.3v.7"/></svg></button>
     <button class="act" data-act="copy" title="复制">${I.copy}</button>
     <button class="act" data-act="del" title="删除">${I.trash}</button>`;
-  return `<div class="msg ${mine?'me':'them'} ${(st.showTime||(mine&&(m.nor||(m.read&&st.showRead))))?'always':''} ${m.echo?'has-echo':''} ${cont&&!cardMsg?'cont':''} ${st.showAvatar&&(st.avatarAlways||cardMsg)?'ava-always':''}" data-id="${m.id}">
+  return `<div class="msg ${mine?'me':'them'}${m.draw?' drawmsg':''} ${(st.showTime||(mine&&(m.nor||(m.read&&st.showRead))))?'always':''} ${m.echo?'has-echo':''} ${cont&&!cardMsg?'cont':''} ${st.showAvatar&&(st.avatarAlways||cardMsg)?'ava-always':''}" data-id="${m.id}">
     ${st.showAvatar?`<div class="ava" ${ava?`style="background-image:url('${ava}')"`:''}>${ava?'':esc(name.slice(0,1))}</div>`:''}
     <div class="col">
       ${(!mine&&(st.showName||st.groupOn)&&!cont)?`<div class="nm">${esc(name)}</div>`:''}
@@ -4706,10 +4816,6 @@ function refreshUnreadUI(){
   if(lp&&lp.classList.contains('on')){ try{ renderChatList(); }catch(e){} }
 }
 function pushMsg(m){
-  /* 每条消息记下自己属于哪个会话：点通知才能精确回到这条 */
-  if(!m) return;
-  if(!m.id) m.id=uid();
-  if(!m.cid) m.cid=(_pushChat||S.activeChat);
   /* 后台回复：写到它所属的聊天里，不动当前打开的聊天 */
   const cid=_pushChat||S.activeChat;
   if(cid&&cid!==S.activeChat){
@@ -5399,7 +5505,8 @@ const PLUS=[
   {k:'pick',t:'抉择',svg:'<circle cx="12" cy="12" r="8.6"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.4 2.3c-.8.4-1 1-1 1.8"/><circle cx="12" cy="16.7" r=".95" fill="currentColor" stroke="none"/>'},
   {k:'vcall',t:'视频通话',svg:'<rect x="3" y="6.5" width="11.5" height="11" rx="3"/><path d="M14.5 10.6l4.6-2.6v8l-4.6-2.6z"/>'},
   {k:'ck',t:'查岗',svg:'<path d="M2.6 12S6 5.6 12 5.6 21.4 12 21.4 12 18 18.4 12 18.4 2.6 12 2.6 12z"/><circle cx="12" cy="12" r="3"/>'},
-  {k:'share',t:'分享',svg:'<path d="M9.9 13.4l4.2-4.2"/><path d="M8.7 15.1l-1.2 1.2a3.6 3.6 0 0 1-5.1-5.1l2.4-2.4a3.6 3.6 0 0 1 5.1 0"/><path d="M15.3 8.9l1.2-1.2a3.6 3.6 0 0 1 5.1 5.1l-2.4 2.4a3.6 3.6 0 0 1-5.1 0"/>'}
+  {k:'share',t:'分享',svg:'<path d="M9.9 13.4l4.2-4.2"/><path d="M8.7 15.1l-1.2 1.2a3.6 3.6 0 0 1-5.1-5.1l2.4-2.4a3.6 3.6 0 0 1 5.1 0"/><path d="M15.3 8.9l1.2-1.2a3.6 3.6 0 0 1 5.1 5.1l-2.4 2.4a3.6 3.6 0 0 1-5.1 0"/>'},
+  {k:'draw',t:'画画',svg:'<path d="M4.4 19.6l.6-3.4L15.8 5.4a2.3 2.3 0 0 1 3.3 3.3L8.4 19.4l-4 1.2z"/><path d="M14 7.2l3.4 3.4"/>'}
 ];
 const MEDIA_EMO=['😊','😄','🥰','😍','😘','😌','🙂','🙃','😉','😴','😪','🥱','😭','🥺','😔','😞','😣','😤','😠','😳','😮','🤔','🙄','😏','😅','😂','🤣','😇','🥳','🤍','💛','💗','💞','💔','✨','🌙','⭐','🌧','☁️','🌈','🍵','☕️','🍰','🍜','🎧','🎵','📖','🕯','🌿','🌷','💐','🕊','🫧','🧸','💬','🫶','🤗','👋','👍','🤝','💤','🫂','🌊'];
 const EMO_KEY='xinxia_stk';
@@ -5409,7 +5516,7 @@ function msgLabel(m){
   if(k==='sys') return m.text||'你更改了 聊天背景';
   if(k==='sparkInvite') return '[邀请点亮'+SPK_TYPE(m.spk).k+'火花]';
   if(k==='sparkAccept') return '[连续互聊点亮火花]';
-  if(k==='img') return '[图片]';
+  if(k==='img') return m.draw?'[画了一张画]':'[图片]';
   if(k==='video') return '[视频]';
   if(k==='sticker') return m.src?'[表情包]':(m.text||'[表情]');
   if(k==='transfer') return '[转账 ¥'+m.amount+']';
@@ -5531,10 +5638,10 @@ function pickVideo(cb){
   };
   inp.click();
 }
-async function sendImage(dataUrl){
+async function sendImage(dataUrl,extra){
   const key='i_'+uid();
-  try{ await idb.set(key,dataUrl); }catch(e){ sendMedia({kind:'img',src:dataUrl}); return; }
-  sendMedia({kind:'img',key});
+  try{ await idb.set(key,dataUrl); }catch(e){ sendMedia(Object.assign({kind:'img',src:dataUrl},extra||{})); return; }
+  sendMedia(Object.assign({kind:'img',key},extra||{}));
 }
 async function sendVideo(dataUrl){
   const key='v_'+uid();
@@ -6269,6 +6376,7 @@ function openPlusSheet(){
       if(!b) return;
       const k=b.dataset.p;
       if(k==='img'){ closeSheet(); pickImage(url=>sendImage(url),900); }
+      if(k==='draw'){ closeSheet(); openDrawPad(); }
       if(k==='vid'){ closeSheet(); pickVideo(sendVideo); }
       if(k==='say'){ closeSheet(); triggerReply(true); }
       if(k==='inv'){ openInviteSheet(); }
@@ -6298,7 +6406,7 @@ let installPrompt=null;
       id:location.pathname,
       name:'Airs', short_name:'Airs', description:'Airs · 桌面式聊天空间',
       start_url:start, scope:location.pathname.replace(/[^/]*$/,''),
-      display:'standalone', display_override:['standalone'],
+      display:'browser',
       background_color:'#f2f2f5', theme_color:'#f2f2f5', lang:'zh-CN',
       prefer_related_applications:false,
       categories:['social','lifestyle'],
@@ -6763,6 +6871,11 @@ function doReply(cid){
   const st=S.settings;
   const chObj=chatById(cid||S.activeChat);
   const grp=!!(chObj&&chObj.group);
+  /* 对方主动画画：默认 10%，命中就先画一张发给我（画完再说话） */
+  if(!grp && Math.random()*100 < Math.max(0,Math.min(100,Number(st.drawRate==null?10:st.drawRate)))){
+    const dl=(typeof makePartnerDoodle==='function')?makePartnerDoodle():'';
+    if(dl){ sendThemDrawing(cid,dl); return; }
+  }
   const pool=cardPool(cid);
   if(!pool.length) return;
   /* 学你说话：偷一句我说过的话发回来，不消耗字卡 */
@@ -6928,18 +7041,13 @@ function scheduleActive(from){
   pendingActive=(from||Date.now())+rand(lo,hi)*60000;
   S.actNext=pendingActive;
 }
-/* 主动消息投递（离线补发已关闭）
-   只有「刚好到点」的消息才发出去；离开期间错过的那些不再补发，直接丢弃并重新排期。
-   BACKFILL_GRACE 就是允许的迟到窗口：前台每秒巡检、后台心跳都在这之内。 */
-const BACKFILL_GRACE=60000;
+/* 补齐后台期间本该到达的消息 */
 function flushMissedActive(limit){
   const st=S.settings;
   if(!st.activeOn) return 0;
   const pool=cardPool();
   if(!pool.length) return 0;
   const now=Date.now();
-  /* 过点太久 = 那段时间人不在：不补发，重新排下一次 */
-  if(S.actNext && now-S.actNext>BACKFILL_GRACE){ scheduleActive(); return 0; }
   let n=0, last=null;
   while(S.actNext && S.actNext<=now && n<(limit||15)){
     const due=S.actNext;
@@ -6976,6 +7084,12 @@ setInterval(()=>{
   if(cid===S.activeChat) showTyping();
   setTimeout(()=>{
     if(cid===S.activeChat) hideTyping();
+    const chAct=chatById(cid)||{};
+    const drawRate=Math.max(0,Math.min(100,Number(S.settings.drawRate==null?10:S.settings.drawRate)));
+    if(!chAct.group && Math.random()*100<drawRate){
+      const dl=(typeof makePartnerDoodle==='function')?makePartnerDoodle():'';
+      if(dl){ sendThemDrawing(cid,dl); return; }
+    }
     const c=pick(cardPool(cid));
     if(!c) return;
     withChat(cid,()=>{
@@ -7061,8 +7175,6 @@ function jumpToMsg(id){
   if(!node){ toast('这条消息已经找不到了'); return; }
   noBottomUntil=Date.now()+900;
   snapHold=Date.now()+1200;
-  /* 展开渲染窗口时 renderChat 可能重新上了「贴底锁」，这里必须解掉，否则刚滚到位又被拽回最底 */
-  bottomLockUntil=0;
   node.classList.add('qt-flash');
   const place=(smooth)=>{
     const t=document.querySelector('#msgList .msg[data-id="'+id+'"]');
@@ -7075,15 +7187,6 @@ function jumpToMsg(id){
   };
   place(true);
   setTimeout(()=>place(false),420);
-  /* 字体/图片晚一步撑高会把刚滚到的位置挤偏：最后再校正一次，确保真的看得见 */
-  setTimeout(function(){
-    const t=document.querySelector('#msgList .msg[data-id="'+id+'"]');
-    if(!t) return;
-    const wr2=w.getBoundingClientRect(), nr2=t.getBoundingClientRect();
-    if(nr2.top>=wr2.top+8 && nr2.bottom<=wr2.bottom-8) return;
-    bottomLockUntil=0;
-    w.scrollTop=Math.max(0,w.scrollTop+(nr2.top-wr2.top-(w.clientHeight/2-nr2.height/2)));
-  },900);
   setTimeout(()=>{ const t=document.querySelector('#msgList .msg[data-id="'+id+'"]'); if(t) t.classList.remove('qt-flash'); },1800);
 }
 
@@ -7214,51 +7317,15 @@ function notifIcon(){
 /* 点通知 → 回到这个聊天 */
 function notifTap(m){
   try{ window.focus(); }catch(e){}
-  try{ if(m&&m.cid){ openNotifMsg(m.cid,m.id); return; } }catch(e){}
+  try{ if(m&&m.cid){ openChatOf(m.cid); return; } }catch(e){}
   try{
     if(m&&m.sender){
       const c=(S.chats||[]).filter(x=>!x.group).find(x=>x.sender===m.sender);
-      if(c){ openNotifMsg(c.id,m.id); return; }
+      if(c){ openChatOf(c.id); return; }
     }
   }catch(e){}
-  try{ if(S.activeChat) openNotifMsg(S.activeChat,m&&m.id); }catch(e){}
+  try{ if(S.activeChat) openChatOf(S.activeChat); }catch(e){}
 }
-/* 点通知：打开会话，再用页面原有的 jumpToMsg 把那条消息滚到屏幕中间并高亮 */
-function openNotifMsg(cid,mid){
-  try{ if(cid) openChatOf(cid); }catch(e){}
-  /* 先把「刚进聊天就强行贴底」的锁放掉，否则跳过去会被 ResizeObserver 又拽回最底 */
-  const unlock=function(){ try{ bottomLockUntil=0; noBottomUntil=Date.now()+2000; snapHold=Date.now()+2000; }catch(e){} };
-  unlock();
-  setTimeout(function(){
-    unlock();
-    if(mid){ try{ jumpToMsg(mid); }catch(e){} }
-    else{ try{ scrollBottom(true); }catch(e){} }
-    /* 布局还会晚一步变高：持续解掉贴底锁，并在末尾再定位一次 */
-    let n=0; const iv=setInterval(unlock,180);
-    setTimeout(function(){ clearInterval(iv); unlock(); if(mid){ try{ jumpToMsg(mid); }catch(e){} } },1000);
-  },320);
-}
-/* 从安装后的通知/链接冷启动：?chat=xxx&mid=yyy 也能直达那条消息 */
-function airsDeepLink(){
-  try{
-    const q=location.search||'';
-    if(!q || q.indexOf('chat=')<0) return;
-    const sp=new URLSearchParams(q);
-    const cid=sp.get('chat'), mid=sp.get('mid')||'';
-    if(!cid) return;
-    try{ history.replaceState(null,'',location.pathname); }catch(e){}
-    openNotifMsg(cid,mid);
-  }catch(e){}
-}
-/* Service Worker 通知被点击时，会 postMessage 过来（页面已开着的情况） */
-try{
-  if(navigator.serviceWorker&&navigator.serviceWorker.addEventListener){
-    navigator.serviceWorker.addEventListener('message',function(ev){
-      const d=(ev&&ev.data)||{};
-      if(d.type==='airs-open'&&d.chat){ openNotifMsg(d.chat,d.mid||''); }
-    });
-  }
-}catch(e){}
 function notify(m){
   if(!S.settings.notifyOn) return;
   const mem=memberOf(m.sender);
@@ -7274,39 +7341,27 @@ function notify(m){
   }
   /* 每个会话一个通知位：新消息顶掉旧的那条并重新提醒，不会因为同一个 tag 把通知"吃掉" */
   const tag='airs-'+(m&&m.cid?m.cid:(S.activeChat||'main'));
-  const opt={body:body,tag:tag,renotify:true,icon:notifIcon(),badge:notifIcon(),silent:false,
-             data:{chat:(m&&m.cid)||S.activeChat||'',mid:(m&&m.id)||''}};
+  const opt={body:body,tag:tag,renotify:true,icon:notifIcon(),badge:notifIcon(),silent:false};
   let ok=false;
-  const standalone=notifStandalone();
   /* 手机浏览器（Chrome/华为/小米/QQ/微信内置）基本都在这里抛 TypeError：
      Notification() 构造器在移动端不支持，必须先有 service worker 用 showNotification */
-  if(!standalone && !_nDead && 'Notification' in window && Notification.permission==='granted'){
+  if(!_nDead && 'Notification' in window && Notification.permission==='granted'){
     try{
       const n=new Notification(title,Object.assign({timestamp:Date.now()},opt));
       n.onclick=function(){ try{ notifTap(m); }catch(e){} try{ n.close(); }catch(e){} };
       ok=true;
     }catch(e){ _nDead=true; ok=false; }
   }
-  /* 安装版刚启动时权限常常还是 default：先要一次，再走 SW 通道 */
-  try{
-    if(!ok && 'Notification' in window && Notification.permission==='default' && standalone){
-      Notification.requestPermission().then(function(p){ if(p==='granted') paintNotifPerm(); }).catch(function(){});
-    }
-  }catch(e){}
-  if(!ok && ('serviceWorker' in navigator)){
+  if(!ok && _swReg){
     try{
-      /* 安装到桌面后页面自建通知一定弹不出来，只有 SW 能弹：
-         这里不再依赖「事先注册成功」，没有就当场补注册，注册好了立刻发 */
-      swShow(title,opt).then(function(){ _nSwOK=true; _swMissing=false; }).catch(function(){
-        if(!_nSwOK) fallbackAlert(m);
-      });
-      ok=true;
+      _swReg.showNotification(title,opt).then(function(){ _nSwOK=true; }).catch(function(){});
+      ok=!!_nSwOK;
     }catch(e){}
   }
   /* 真弹不出来（移动端浏览器限制 / 没装 SW / 权限被拒）：震动 + 提示音 + 站内横幅，别让消息悄无声息 */
   if(!ok) fallbackAlert(m);
 }
-let _nDead=false, _nHinted=false, _swReg=null, _nSwOK=false, _swMissing=false;
+let _nDead=false, _nHinted=false, _swReg=null, _nSwOK=false;
 function fallbackAlert(m){
   try{ if(navigator.vibrate) navigator.vibrate([130,70,130]); }catch(e){}
   try{ playSound(); }catch(e){}
@@ -7317,43 +7372,8 @@ function fallbackAlert(m){
   }catch(e){}
   if(!_nHinted){
     _nHinted=true;
-    try{
-      if(typeof Notification!=='undefined' && Notification.permission==='denied'){
-        toast('通知被系统禁止了：手机设置 → 应用 → 通知 → Airs 打开');
-      }else if(notifStandalone() && _swMissing){
-        toast('没找到 sw.js：把它和 index.html 放同一目录才能弹系统通知');
-      }else{
-        toast('当前环境弹不出系统通知，已用震动+站内提醒代替');
-      }
-    }catch(e){}
+    try{ toast('手机浏览器不允许网页弹系统通知，已用震动+站内提醒代替'); }catch(e){}
   }
-}
-/* 发一条 SW 系统通知：没有注册就当场注册，等激活后立刻发（安装版唯一的通知通道） */
-function swShow(title,opt){
-  if(!('serviceWorker' in navigator)) return Promise.reject(new Error('no sw'));
-  const active=function(reg){
-    if(reg&&reg.active) return Promise.resolve(reg);
-    return navigator.serviceWorker.ready.catch(function(){
-      return new Promise(function(res){
-        const r=_swReg||reg; if(!r) return res(null);
-        const w=r.installing||r.waiting;
-        if(!w) return res(r);
-        w.addEventListener('statechange',function(){ if(w.state==='activated') res(r); });
-        setTimeout(function(){ res(r); },2500);
-      });
-    });
-  };
-  return navigator.serviceWorker.getRegistration().catch(function(){ return null; }).then(function(reg){
-    reg=_swReg||reg;
-    if(!reg){
-      return navigator.serviceWorker.register('sw.js',{scope:'./'}).then(function(r){ _swReg=r; return r; })
-        .catch(function(){ _swMissing=true; throw new Error('no sw file'); });
-    }
-    return reg;
-  }).then(active).then(function(reg){
-    if(!reg||!reg.showNotification) throw new Error('no reg');
-    return reg.showNotification(title,opt);
-  });
 }
 /* 如果同目录放了 sw.js，就借它走 showNotification —— 这是手机上唯一能弹真通知的网页路子 */
 (function(){
@@ -7361,7 +7381,7 @@ function swShow(title,opt){
     if(!/^https?:/i.test(location.protocol)) return;
     if(!('serviceWorker' in navigator)) return;
     fetch('sw.js',{method:'HEAD'}).then(function(r){
-      if(!r||!r.ok){ _swMissing=true; return; }
+      if(!r||!r.ok) return;
       return navigator.serviceWorker.register('sw.js').then(function(reg){
         _swReg=reg;
         if(reg.active) return;
@@ -7372,34 +7392,10 @@ function swShow(title,opt){
           setTimeout(res,2500);
         });
       });
-    }).catch(function(){ _swMissing=true; });
-  }catch(e){ _swMissing=true; }
+    }).catch(function(){});
+  }catch(e){}
 })();
-try{ if('serviceWorker' in navigator){ navigator.serviceWorker.ready.then(function(r){ _swReg=r; }).catch(function(){}); } }catch(e){}
-/* 安装到桌面后（standalone）通知权限不会自动给：这里在真手势里补申请，并把状态写到设置里 */
-function notifStandalone(){
-  try{ return !!(window.matchMedia&&(matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: minimal-ui)').matches))||navigator.standalone===true; }catch(e){ return false; }
-}
-function paintNotifPerm(){
-  const el=document.getElementById('notifPerm'); if(!el) return;
-  try{
-    if(!('Notification' in window)){ el.textContent='本浏览器不支持'; return; }
-    const p=Notification.permission;
-    el.textContent=p==='granted'?'已允许':(p==='denied'?'已被系统禁止':'未授权');
-  }catch(e){}
-}
-try{ setTimeout(paintNotifPerm,600); }catch(e){}
-function askNotifPerm(){
-  try{
-    if(!('Notification' in window)) return;
-    if(Notification.permission!=='default'){ paintNotifPerm(); return; }
-    Notification.requestPermission().then(function(p){
-      paintNotifPerm();
-      if(p==='granted') toast('系统通知已开启');
-      else if(p==='denied') toast('通知被禁止：手机设置 → 应用 → 通知 → Airs');
-    }).catch(function(){ paintNotifPerm(); });
-  }catch(e){}
-}
+/* 权限还停在"询问"：用户第一次点屏幕（真手势）时就要下来，否则永远拿不到通知 */
 (function(){
   let asked=false;
   function ask(){
@@ -7407,9 +7403,10 @@ function askNotifPerm(){
     try{
       if(!('Notification' in window)) return;
       if(Notification.permission!=='default') return;
-      /* 安装版一定要问；网页版只有用户自己开了通知/保活才问 */
-      if(!(notifStandalone()||(S.settings&&(S.settings.notifyOn||S.settings.keepAlive)))) return;
-      askNotifPerm();
+      if(!(S.settings&&(S.settings.notifyOn||S.settings.keepAlive))) return;
+      Notification.requestPermission().then(function(p){
+        if(p==='granted') toast('系统通知已开启');
+      }).catch(function(){});
     }catch(e){}
   }
   document.addEventListener('pointerdown',ask,{once:true,passive:true});
@@ -7422,7 +7419,7 @@ function notifBody(m){
   if(t) return t;
   const k=String(m.kind||'');
   if(k==='sticker'||k==='emoji') return '[表情]';
-  if(k==='img') return '[图片]';
+  if(k==='img') return m.draw?'[画了一张画]':'[图片]';
   if(k==='voice') return '[语音]';
   if(k==='call'||k==='vcall') return '通话邀请';
   if(k==='invite') return '发来一张邀请';
@@ -7546,7 +7543,7 @@ function startKeepAliveWorker(){
     const code="setInterval(function(){postMessage(1)},1000);";
     _kaUrl=_kaUrl||URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
     _kaWorker=new Worker(_kaUrl);
-    _kaWorker.onmessage=()=>{ if(!S.settings.keepAlive) return; flushMissedActive(1); };
+    _kaWorker.onmessage=()=>{ if(!S.settings.keepAlive) return; flushMissedActive(3); };
     _kaWorker.onerror=()=>{ try{ _kaWorker.terminate(); }catch(e){} _kaWorker=null; };
   }catch(e){ _kaWorker=null; }
 }
@@ -7577,7 +7574,7 @@ function startKeepAliveWatch(){
     }catch(e){}
     try{ if(_kaCtx&&_kaCtx.state==='suspended') _kaCtx.resume(); }catch(e){}
     if(!_kaLock&&document.visibilityState==='visible') requestWakeLock();
-    flushMissedActive(1);
+    flushMissedActive(2);
   },8000);
 }
 async function toggleKeepAlive(silent){
@@ -7593,7 +7590,7 @@ async function toggleKeepAlive(silent){
   startKeepAliveAudio();
   startKeepAliveWorker();
   startKeepAliveWatch();
-  flushMissedActive(1);
+  flushMissedActive(15);
   if(!silent){
     const okNote=(window.AirsNative&&AirsNative.notify)||(('Notification' in window)&&Notification.permission==='granted');
     toast(okNote?'已开启后台保活':'已保活，但通知权限没给，可能收不到提醒');
@@ -7628,7 +7625,7 @@ function onBackToForeground(){
   if(S.settings.keepAlive){
     requestWakeLock(); startKeepAliveAudio(); startKeepAliveWorker(); startKeepAliveWatch(); nativeKeepAlive(true);
   }
-  flushMissedActive(1);
+  flushMissedActive(15);
 }
 document.addEventListener('visibilitychange',()=>{
   if(document.visibilityState==='visible') onBackToForeground();
@@ -7672,7 +7669,7 @@ function hpPreview(m){
   const k=m.kind;
   if(k==='invite') return m.text||'邀请';
   if(k==='transfer') return '转账 ¥'+m.amount+(m.text?' · '+m.text:'');
-  if(k==='img') return '[图片]';
+  if(k==='img') return m.draw?'[画了一张画]':'[图片]';
   if(k==='video') return '[视频]';
   if(k==='sticker') return m.text||'[表情]';
   if(k==='call') return '语音通话 '+m.text;
@@ -8557,7 +8554,6 @@ function afterSetting(key){
   if(['showName','showAvatar','showTime','showRead','readText','partnerName','partnerAvatar','myName','myAvatar','groupOn'].includes(key)) renderChat();
   if(['partnerName','partnerAvatar','myName','myAvatar'].includes(key)&&currentApp==='forum') renderForum();
   if(key==='activeOn') scheduleActive();
-  if(key==='notifyOn'){ try{ paintNotifPerm(); }catch(e){} }
   if(key==='notifyOn' && S.settings.notifyOn){
     if(window.AirsNative&&AirsNative.requestNotifPermission){ try{ AirsNative.requestNotifPermission(); }catch(e){} }
     else if('Notification' in window){
@@ -10122,8 +10118,7 @@ function boot(){
   if(clockTimer) clearInterval(clockTimer);
   clockTimer=setInterval(tickClock,10000);
   if(!S.actNext) scheduleActive();
-  else if(Date.now()-(S.actNext||0)>BACKFILL_GRACE) scheduleActive();
-  else flushMissedActive(1);
+  else flushMissedActive(10);
   loadFontAsset();
   if(currentApp==='chat') renderChat();
   if(currentApp==='style') syncStyle();
@@ -10827,6 +10822,591 @@ function initDouyin(){
   dyClock(); setInterval(dyClock,10000);
 }
 
+</script>
+<script>
+/* ===== Airs · 单文件可安装（PWA）===== */
+(function(){
+  'use strict';
+
+  /* 普通网页模式（display: browser）：安装后一样带浏览器栏，不再是满屏/独立窗口。
+     图标沿用页面自带的 CDN 原图，不再内嵌 base64——清单不用背着几十 KB。 */
+  var origin=location.origin, path=location.pathname;
+  var mf={
+    id:path,
+    name:'Airs', short_name:'Airs', description:'Airs · 桌面式聊天空间',
+    lang:'zh-CN',
+    start_url:origin+path,
+    scope:path.replace(/[^/]*$/,''),
+    display:'browser',
+    background_color:'#f2f2f5', theme_color:'#f2f2f5',
+    prefer_related_applications:false,
+    categories:['social','lifestyle'],
+    icons:[
+      {src:'https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/TQj4bZijQo2ct9x5P6vcJG42nSe',sizes:'192x192',type:'image/png',purpose:'any'},
+      {src:'https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/JGoxbkRnbozimTx3vPicBaEJnRb',sizes:'512x512',type:'image/png',purpose:'any'},
+      {src:'https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/JGoxbkRnbozimTx3vPicBaEJnRb',sizes:'512x512',type:'image/png',purpose:'maskable'}
+    ]
+  };
+  var link=document.getElementById('appManifest');
+  if(!link){ link=document.createElement('link'); link.rel='manifest'; link.id='appManifest'; document.head.appendChild(link); }
+  link.href='data:application/manifest+json;charset=utf-8,'+encodeURIComponent(JSON.stringify(mf));
+
+  /* 已作为应用打开则不再提示 */
+  var standalone=(window.matchMedia&&(matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: minimal-ui)').matches))||navigator.standalone===true;
+  if(standalone) return;
+  var KEY='airs_pwa_dismissed';
+  try{ if(sessionStorage.getItem(KEY)==='1'||sessionStorage.getItem('airs_pwa_installed')==='1') return; }catch(e){}
+  /* file:// 打开没有"安装"这回事，直接不提示 */
+  if(!/^https?:/i.test(location.protocol)) return;
+
+  var css=document.createElement('style');
+  css.textContent=
+    '.airs-pwa-bar{position:fixed;left:50%;bottom:16px;'+
+    'transform:translateX(-50%) translateY(14px);z-index:190;display:flex;align-items:center;gap:10px;'+
+    'max-width:calc(100vw - 24px);padding:10px 10px 10px 14px;border-radius:18px;'+
+    'background:rgba(18,18,22,.94);color:#f5f5f7;border:1px solid rgba(255,255,255,.14);'+
+    'box-shadow:0 12px 36px rgba(0,0,0,.30);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);'+
+    'font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;'+
+    'font-size:13px;white-space:nowrap;opacity:0;pointer-events:none;'+
+    'transition:opacity .35s ease,transform .35s cubic-bezier(.2,.9,.3,1)}'+
+    '.airs-pwa-bar.on{opacity:1;transform:translateX(-50%) translateY(0);pointer-events:auto}'+
+    '.airs-pwa-bar svg{width:17px;height:17px;flex:0 0 auto;opacity:.85}'+
+    '.airs-pwa-tx{letter-spacing:.3px}'+
+    '.airs-pwa-btn{flex:0 0 auto;border:0;border-radius:11px;padding:8px 14px;cursor:pointer;'+
+    'background:#f3f3f5;color:#111113;font-size:12.5px;font-weight:600;letter-spacing:.5px;font-family:inherit}'+
+    '.airs-pwa-btn:active{transform:scale(.94)}'+
+    '.airs-pwa-x{flex:0 0 auto;width:24px;height:24px;border:0;border-radius:50%;cursor:pointer;'+
+    'background:rgba(255,255,255,.09);color:rgba(245,245,247,.7);font-size:15px;line-height:24px;'+
+    'text-align:center;font-family:inherit;padding:0}'+
+    '@media(max-width:360px){.airs-pwa-bar{font-size:12px;gap:7px;padding:9px 8px 9px 11px}.airs-pwa-btn{padding:7px 11px}}';
+  document.head.appendChild(css);
+
+  var bar=null;
+  function hide(){
+    if(!bar) return;
+    bar.classList.remove('on');
+    var el=bar; bar=null;
+    setTimeout(function(){ if(el.parentNode) el.parentNode.removeChild(el); },360);
+  }
+  function show(){
+    if(bar) return;
+    var el=document.createElement('div'); el.className='airs-pwa-bar';
+    el.innerHTML=
+      '<svg viewBox="0 0 24 24" fill="none" stroke="#f2f4f7" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">'+
+      '<path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>'+
+      '<span class="airs-pwa-tx"></span>'+
+      '<button type="button" class="airs-pwa-btn">安装</button>'+
+      '<button type="button" class="airs-pwa-x" aria-label="关闭">×</button>';
+    el.querySelector('.airs-pwa-tx').textContent=/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)?'安装 Airs 到手机':'安装 Airs 到设备';
+    el.querySelector('.airs-pwa-btn').addEventListener('click',function(){
+      hide();
+      if(typeof installApp==='function') installApp();
+    });
+    el.querySelector('.airs-pwa-x').addEventListener('click',function(){
+      try{ sessionStorage.setItem(KEY,'1'); }catch(e){}
+      hide();
+    });
+    bar=el; document.body.appendChild(el);
+    requestAnimationFrame(function(){ if(bar) bar.classList.add('on'); });
+  }
+  /* 只在「主屏」出现：进聊天/其它 app 或弹出层打开时收起来，绝不压住输入栏和按钮 */
+  function homeIdle(){
+    if(document.querySelector('#view.open')) return false;
+    var mk=document.querySelector('#mask'); if(mk && mk.classList.contains('on')) return false;
+    var sh=document.querySelector('#sheet'); if(sh && sh.classList.contains('on')) return false;
+    return true;
+  }
+  function sync(){
+    if(homeIdle()){ if(armed) show(); }
+    else hide();
+  }
+  var armed=false;
+  /* 浏览器真给了安装事件就用它；没给也不能让入口消失——提示条照样出现，点了走安装指引 */
+  window.addEventListener('beforeinstallprompt',function(){ armed=true; sync(); });
+  window.addEventListener('appinstalled',function(){
+    try{ sessionStorage.setItem('airs_pwa_installed','1'); }catch(e){}
+    armed=false; hide();
+  });
+  setTimeout(function(){
+    armed=true;
+    try{
+      var v=document.querySelector('#view'), mk=document.querySelector('#mask'), sh=document.querySelector('#sheet');
+      var mo=new MutationObserver(sync);
+      if(v) mo.observe(v,{attributes:true,attributeFilter:['class']});
+      if(mk) mo.observe(mk,{attributes:true,attributeFilter:['class']});
+      if(sh) mo.observe(sh,{attributes:true,attributeFilter:['class']});
+    }catch(e){}
+    sync();
+  },1400);
+})();
+</script>
+<script>
+/* ================= 画一画：我画 / TA 画 ================= */
+var DRAW_PRESETS=['#1c1c1e','#ffffff','#ff453a','#ff8a3d','#ffd60a','#34c759','#26c6b8','#0a84ff','#bf5af2','#ff6b9a','#a2845e','#8e8e93'];
+var DRAW_SIZES=[{n:3,t:'细'},{n:6,t:'中'},{n:11,t:'粗'}];
+var DRAW={color:'#1c1c1e',size:6,erase:false,strokes:[],cur:null,hist:[],dpr:1,w:0,h:0,open:false,warn:false,warnT:0};
+
+/* ---------- 颜色 ---------- */
+function drawCustoms(){
+  var st=(typeof S!=='undefined'&&S)?S.settings:null;
+  if(!st) return [];
+  if(!Array.isArray(st.drawColors)) st.drawColors=[];
+  st.drawColors=st.drawColors.filter(function(c){ return /^#[0-9a-f]{6}$/i.test(String(c)); }).slice(0,8);
+  return st.drawColors;
+}
+function drawPaintColors(){
+  var box=$('#dpColors'); if(!box) return;
+  var customs=drawCustoms().filter(function(c){ return DRAW_PRESETS.indexOf(String(c).toLowerCase())<0; });
+  var list=DRAW_PRESETS.concat(customs);
+  var cur=String(DRAW.color||'').toLowerCase();
+  var html='';
+  list.forEach(function(c){
+    var on=String(c).toLowerCase()===cur;
+    html+='<button class="dp-sw'+(on?' on':'')+'" data-dpc="'+c+'" style="--c:'+c+'" aria-label="颜色 '+c+'"></button>';
+  });
+  box.innerHTML=html;
+  var onEl=box.querySelector('.dp-sw.on');
+  if(onEl){
+    var pos=onEl.offsetLeft-box.offsetLeft;
+    if(pos<box.scrollLeft||pos+onEl.offsetWidth>box.scrollLeft+box.clientWidth){
+      box.scrollLeft=Math.max(0,pos-10);
+    }
+  }
+  var pk=$('#dpColorPick'); if(pk&&/^#[0-9a-f]{6}$/i.test(DRAW.color)) pk.value=DRAW.color;
+}
+function drawSetColor(c){
+  if(!c) return;
+  DRAW.color=String(c).toLowerCase();
+  DRAW.erase=false;
+  drawPaintColors(); drawPaintSizes();
+}
+function drawPickCustom(){
+  var inp=$('#dpColorPick'); if(!inp) return;
+  inp.value=/^#[0-9a-f]{6}$/i.test(DRAW.color)?DRAW.color:'#1c1c1e';
+  try{ if(inp.showPicker) inp.showPicker(); else inp.click(); }catch(e){ try{ inp.click(); }catch(_e){} }
+}
+function drawUseCustom(hex,commit){
+  hex=String(hex||'').trim().toLowerCase();
+  if(!/^#[0-9a-f]{6}$/.test(hex)) return;
+  DRAW.color=hex; DRAW.erase=false;
+  if(commit){
+    var list=drawCustoms();
+    var i=list.indexOf(hex);
+    if(i>=0) list.splice(i,1);
+    list.unshift(hex);
+    if(list.length>8) list.length=8;
+    try{ save(); }catch(e){}
+  }
+  drawPaintColors(); drawPaintSizes();
+}
+
+/* ---------- 笔粗 / 工具按钮 ---------- */
+function drawPaintSizes(){
+  var box=$('#dpSizes'); if(!box) return;
+  box.innerHTML=DRAW_SIZES.map(function(s){
+    var on=(DRAW.size===s.n&&!DRAW.erase);
+    return '<button class="dp-size'+(on?' on':'')+'" data-dps="'+s.n+'" aria-label="'+s.t+'">'
+      +'<i style="width:'+(s.n+4)+'px;height:'+(s.n+4)+'px"></i></button>';
+  }).join('');
+  var eb=$('#dpEraser'); if(eb) eb.classList.toggle('on',!!DRAW.erase);
+  var ub=$('#dpUndo'); if(ub) ub.disabled=!DRAW.strokes.length;
+  var cb=$('#dpClear'); if(cb) cb.disabled=!DRAW.strokes.length;
+}
+
+/* ---------- 画布 ---------- */
+function drawSnap(){
+  DRAW.hist.push(DRAW.strokes.map(function(s){
+    return {color:s.color,size:s.size,erase:s.erase,pts:s.pts.map(function(p){ return [p[0],p[1]]; })};
+  }));
+  if(DRAW.hist.length>40) DRAW.hist.shift();
+}
+function drawRedraw(){
+  var cv=$('#dpCanvas'); if(!cv) return;
+  var g=cv.getContext('2d');
+  g.setTransform(1,0,0,1,0,0);
+  g.clearRect(0,0,cv.width,cv.height);
+  g.setTransform(DRAW.dpr,0,0,DRAW.dpr,0,0);
+  g.lineCap='round'; g.lineJoin='round';
+  DRAW.strokes.forEach(function(s){
+    g.save();
+    g.globalCompositeOperation=s.erase?'destination-out':'source-over';
+    g.strokeStyle=s.color; g.fillStyle=s.color; g.lineWidth=s.size;
+    if(s.pts.length===1){
+      g.beginPath(); g.arc(s.pts[0][0],s.pts[0][1],Math.max(.6,s.size/2),0,Math.PI*2); g.fill();
+    }else{
+      g.beginPath(); g.moveTo(s.pts[0][0],s.pts[0][1]);
+      for(var i=1;i<s.pts.length;i++) g.lineTo(s.pts[i][0],s.pts[i][1]);
+      g.stroke();
+    }
+    g.restore();
+  });
+}
+function drawFit(){
+  var paper=$('#dpPaper'), cv=$('#dpCanvas'); if(!paper||!cv) return;
+  var r=paper.getBoundingClientRect();
+  var w=Math.max(1,Math.round(r.width)), h=Math.max(1,Math.round(r.height));
+  var dpr=Math.min(2.5,Math.max(1,window.devicePixelRatio||1));
+  if(w===DRAW.w&&h===DRAW.h&&dpr===DRAW.dpr&&cv.width) return;
+  DRAW.w=w; DRAW.h=h; DRAW.dpr=dpr;
+  cv.width=Math.round(w*dpr); cv.height=Math.round(h*dpr);
+  drawRedraw();
+}
+function drawPos(e){
+  var cv=$('#dpCanvas'), r=cv.getBoundingClientRect();
+  return [e.clientX-r.left, e.clientY-r.top];
+}
+function drawHideHint(){
+  var h=$('#dpHint'); if(h) h.classList.add('off');
+}
+function drawUndo(){
+  if(!DRAW.hist.length) return;
+  DRAW.strokes=DRAW.hist.pop();
+  DRAW.cur=null;
+  drawRedraw(); drawPaintSizes();
+}
+function drawClear(){
+  if(!DRAW.strokes.length) return;
+  drawSnap();
+  DRAW.strokes=[]; DRAW.cur=null;
+  drawRedraw(); drawPaintSizes();
+  var h=$('#dpHint'); if(h){ h.classList.remove('off'); h.textContent='重新画点什么吧'; }
+}
+
+/* 导出：裁到笔迹范围，铺一张纸底 */
+function drawExport(){
+  if(!DRAW.strokes.length) return '';
+  var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+  DRAW.strokes.forEach(function(s){
+    s.pts.forEach(function(p){
+      x0=Math.min(x0,p[0]); y0=Math.min(y0,p[1]);
+      x1=Math.max(x1,p[0]); y1=Math.max(y1,p[1]);
+    });
+  });
+  if(!isFinite(x0)||x1<x0||y1<y0) return '';
+  var pad=26;
+  x0-=pad; y0-=pad; x1+=pad; y1+=pad;
+  var min=140;
+  if(x1-x0<min){ var d=(min-(x1-x0))/2; x0-=d; x1+=d; }
+  if(y1-y0<min){ var d2=(min-(y1-y0))/2; y0-=d2; y1+=d2; }
+  if(x0<0){ x1-=x0; x0=0; }
+  if(y0<0){ y1-=y0; y0=0; }
+  if(x1>DRAW.w){ x0-=x1-DRAW.w; x1=DRAW.w; }
+  if(y1>DRAW.h){ y0-=y1-DRAW.h; y1=DRAW.h; }
+  x0=Math.max(0,x0); y0=Math.max(0,y0);
+  x1=Math.min(DRAW.w,x1); y1=Math.min(DRAW.h,y1);
+  var w=Math.max(1,x1-x0), h=Math.max(1,y1-y0);
+  var scale=Math.min(2,900/Math.max(w,h));
+  var out=document.createElement('canvas');
+  out.width=Math.max(1,Math.round(w*scale));
+  out.height=Math.max(1,Math.round(h*scale));
+  var g=out.getContext('2d');
+  g.fillStyle='#fffdf7'; g.fillRect(0,0,out.width,out.height);
+  var src=$('#dpCanvas');
+  g.drawImage(src, x0*DRAW.dpr, y0*DRAW.dpr, w*DRAW.dpr, h*DRAW.dpr, 0,0,out.width,out.height);
+  return out.toDataURL('image/png');
+}
+
+/* ---------- 打开 / 关闭 / 发送 ---------- */
+function openDrawPad(){
+  document.querySelectorAll('.ptip').forEach(function(x){ x.remove(); });
+  var pad=$('#drawPad'); if(!pad) return;
+  var mask=$('#mask');
+  if(mask&&mask.classList.contains('on')){ try{ closeSheet(); }catch(e){} }
+  if(document.activeElement&&document.activeElement.blur){ try{ document.activeElement.blur(); }catch(e){} }
+  DRAW.strokes=[]; DRAW.hist=[]; DRAW.cur=null; DRAW.erase=false; DRAW.warn=false;
+  clearTimeout(DRAW.warnT);
+  var b=$('#dpClose'); if(b){ b.textContent='✕'; b.classList.remove('warn'); }
+  var h=$('#dpHint'); if(h){ h.classList.remove('off'); h.textContent='用手指画点什么吧'; }
+  pad.classList.add('on');
+  DRAW.open=true;
+  requestAnimationFrame(function(){
+    drawFit(); drawPaintColors(); drawPaintSizes(); drawRedraw();
+  });
+}
+function closeDrawPad(){
+  var pad=$('#drawPad'); if(!pad) return;
+  DRAW.open=false; DRAW.cur=null; DRAW.warn=false;
+  clearTimeout(DRAW.warnT);
+  pad.classList.remove('on');
+  var b=$('#dpClose'); if(b){ b.textContent='✕'; b.classList.remove('warn'); }
+}
+function drawTryClose(){
+  if(!DRAW.strokes.length){ closeDrawPad(); return; }
+  var b=$('#dpClose');
+  if(DRAW.warn){ clearTimeout(DRAW.warnT); closeDrawPad(); return; }
+  DRAW.warn=true;
+  if(b){ b.textContent='放弃'; b.classList.add('warn'); }
+  toast('再点一次就放弃这张画');
+  DRAW.warnT=setTimeout(function(){
+    DRAW.warn=false;
+    if(b){ b.textContent='✕'; b.classList.remove('warn'); }
+  },2800);
+}
+async function drawSendDrawing(){
+  if(!DRAW.strokes.length){ toast('先画点什么再发'); return; }
+  var url='';
+  try{ url=drawExport(); }catch(e){}
+  if(!url){ toast('这张画还是空的'); return; }
+  closeDrawPad();
+  try{
+    await sendImage(url,{draw:true});
+    toast('画发出去了');
+  }catch(e){ toast('发送失败，再试一次'); }
+}
+
+/* ---------- 手势 ---------- */
+function drawBindCanvas(){
+  var cv=$('#dpCanvas'); if(!cv) return;
+  cv.addEventListener('pointerdown',function(e){
+    if(!DRAW.open) return;
+    e.preventDefault();
+    try{ cv.setPointerCapture(e.pointerId); }catch(_e){}
+    drawSnap();
+    DRAW.cur={color:DRAW.color,size:DRAW.erase?DRAW.size*2.6:DRAW.size,erase:!!DRAW.erase,pts:[drawPos(e)]};
+    DRAW.strokes.push(DRAW.cur);
+    drawHideHint();
+    var g=cv.getContext('2d');
+    g.save();
+    g.setTransform(DRAW.dpr,0,0,DRAW.dpr,0,0);
+    g.globalCompositeOperation=DRAW.cur.erase?'destination-out':'source-over';
+    g.fillStyle=DRAW.cur.color;
+    g.beginPath(); g.arc(DRAW.cur.pts[0][0],DRAW.cur.pts[0][1],Math.max(.6,DRAW.cur.size/2),0,Math.PI*2); g.fill();
+    g.restore();
+    drawPaintSizes();
+  },{passive:false});
+  cv.addEventListener('pointermove',function(e){
+    if(!DRAW.cur) return;
+    e.preventDefault();
+    var p=drawPos(e), pts=DRAW.cur.pts, last=pts[pts.length-1];
+    if(Math.abs(p[0]-last[0])+Math.abs(p[1]-last[1])<1) return;
+    pts.push(p);
+    var g=cv.getContext('2d');
+    g.save();
+    g.setTransform(DRAW.dpr,0,0,DRAW.dpr,0,0);
+    g.globalCompositeOperation=DRAW.cur.erase?'destination-out':'source-over';
+    g.strokeStyle=DRAW.cur.color; g.lineWidth=DRAW.cur.size; g.lineCap='round'; g.lineJoin='round';
+    g.beginPath(); g.moveTo(last[0],last[1]); g.lineTo(p[0],p[1]); g.stroke();
+    g.restore();
+  },{passive:false});
+  ['pointerup','pointercancel','pointerleave'].forEach(function(t){
+    cv.addEventListener(t,function(){
+      if(DRAW.cur){ DRAW.cur=null; drawPaintSizes(); }
+    });
+  });
+}
+function drawBindPad(){
+  var pad=$('#drawPad'); if(!pad) return;
+  var cl=$('#dpClose'); if(cl) cl.addEventListener('click',drawTryClose);
+  var sd=$('#dpSendBtn'); if(sd) sd.addEventListener('click',drawSendDrawing);
+  pad.addEventListener('click',function(e){
+    if(e.target!==pad) return;
+    var r=pad.getBoundingClientRect();
+    if(e.clientY<r.top) drawTryClose();
+  });
+  var pcs=$('#dpColors');
+  if(pcs) pcs.addEventListener('click',function(e){
+    var b=e.target.closest('[data-dpc]');
+    if(b) drawSetColor(b.dataset.dpc);
+  });
+  var addc=$('#dpAddColor');
+  if(addc) addc.addEventListener('click',drawPickCustom);
+  var pk=$('#dpColorPick');
+  if(pk){
+    pk.addEventListener('input',function(){ drawUseCustom(this.value,false); });
+    pk.addEventListener('change',function(){ drawUseCustom(this.value,true); });
+  }
+  var sz=$('#dpSizes');
+  if(sz) sz.addEventListener('click',function(e){
+    var b=e.target.closest('[data-dps]');
+    if(!b) return;
+    DRAW.size=parseInt(b.dataset.dps,10)||6;
+    DRAW.erase=false;
+    drawPaintSizes();
+  });
+  var er=$('#dpEraser');
+  if(er) er.addEventListener('click',function(){
+    DRAW.erase=!DRAW.erase;
+    drawPaintSizes();
+    var h=$('#dpHint');
+    if(h&&DRAW.erase){ h.classList.remove('off'); h.textContent='橡皮擦，擦掉再画'; }
+  });
+  var un=$('#dpUndo'); if(un) un.addEventListener('click',drawUndo);
+  var clr=$('#dpClear'); if(clr) clr.addEventListener('click',drawClear);
+  drawBindCanvas();
+  if(window.ResizeObserver){
+    try{ new ResizeObserver(function(){ if(DRAW.open) drawFit(); }).observe($('#dpPaper')); }catch(e){}
+  }
+  window.addEventListener('resize',function(){ if(DRAW.open) drawFit(); });
+  window.addEventListener('orientationchange',function(){ setTimeout(function(){ if(DRAW.open) drawFit(); },260); });
+}
+
+/* ============================================================
+   对方的涂鸦：每次现画的随机小画（小怪物 / 小花 / 随手线团）
+   ============================================================ */
+var DD_INK='#3b3648';
+var DD_PAL=['#e2645f','#ef9a3d','#e9c34a','#68b57c','#5a92d8','#8f74c9','#e07aa4','#45a9a1'];
+function ddR(a,b){ return a+Math.random()*(b-a); }
+function ddA(hex,a){
+  var h=String(hex||'#000').replace('#','');
+  if(h.length===3) h=h.charAt(0)+h.charAt(0)+h.charAt(1)+h.charAt(1)+h.charAt(2)+h.charAt(2);
+  var n=parseInt(h,16)||0;
+  return 'rgba('+((n>>16)&255)+','+((n>>8)&255)+','+(n&255)+','+a+')';
+}
+function ddPts(n,fn){
+  var a=[];
+  for(var i=0;i<=n;i++) a.push(fn(i/n));
+  return a;
+}
+function ddCircle(cx,cy,r,n,jit){
+  n=n||46; jit=jit==null?0.012:jit;
+  return ddPts(n,function(t){
+    var a=t*Math.PI*2, rr=r*(1+ddR(-jit,jit));
+    return [cx+Math.cos(a)*rr,cy+Math.sin(a)*rr];
+  });
+}
+function ddDot(g,x,y,r,color){
+  g.save(); g.fillStyle=color;
+  g.beginPath(); g.arc(x,y,r,0,Math.PI*2); g.fill();
+  g.restore();
+}
+/* ---- 随机涂鸦：没有固定图案，每次都现编 ---- */
+function ddSmooth(g,pts,o){
+  if(!pts||pts.length<2) return;
+  o=o||{};
+  g.save();
+  g.lineCap='round'; g.lineJoin='round';
+  g.beginPath();
+  g.moveTo(pts[0][0],pts[0][1]);
+  for(var i=1;i<pts.length-1;i++){
+    var mx=(pts[i][0]+pts[i+1][0])/2, my=(pts[i][1]+pts[i+1][1])/2;
+    g.quadraticCurveTo(pts[i][0],pts[i][1],mx,my);
+  }
+  var e=pts[pts.length-1];
+  g.lineTo(e[0],e[1]);
+  if(o.close) g.closePath();
+  if(o.fill){ g.fillStyle=o.fill; g.fill(); }
+  if(o.color){ g.strokeStyle=o.color; g.lineWidth=o.w||4.5; g.stroke(); }
+  g.restore();
+}
+function ddMarks(g,SZ,col){
+  var n=4+Math.floor(Math.random()*5);
+  for(var i=0;i<n;i++){
+    var x=ddR(58,582), y=ddR(58,582), r=Math.random();
+    if(r<.5) ddDot(g,x,y,ddR(2.2,5.5),ddA(col,.85));
+    else if(r<.75){
+      var a=ddR(0,Math.PI*2), l=ddR(6,16);
+      ddSmooth(g,[[x-Math.cos(a)*l,y-Math.sin(a)*l],[x+Math.cos(a)*l,y+Math.sin(a)*l]],{color:ddA(col,.8),w:ddR(2.4,3.8)});
+    }else if(r<.9){
+      ddSmooth(g,ddCircle(x,y,ddR(4,9),20,.1),{close:true,color:ddA(col,.7),w:ddR(2,3)});
+    }else{
+      ddDot(g,x,y,3,ddA(col,.9));
+      ddDot(g,x+6,y-5,2,ddA(col,.7));
+      ddDot(g,x-5,y+6,2.4,ddA(col,.7));
+    }
+  }
+}
+function ddFlow(g,color,w){
+  var x=Math.random()<.5?ddR(90,170):ddR(470,550);
+  var y=ddR(160,480);
+  var a=x<320?ddR(-.45,.45):Math.PI+ddR(-.45,.45);
+  var pts=[[x,y]], n=12+Math.floor(Math.random()*8);
+  for(var i=0;i<n;i++){
+    a+=ddR(-.42,.42);
+    var L=ddR(30,54);
+    x+=Math.cos(a)*L; y+=Math.sin(a)*L;
+    if(x<74){ x=74; a=Math.PI-a; }
+    if(x>566){ x=566; a=Math.PI-a; }
+    if(y<74){ y=74; a=-a; }
+    if(y>566){ y=566; a=-a; }
+    pts.push([x,y]);
+  }
+  ddSmooth(g,pts,{color:color,w:w});
+}
+function ddTangle(g,cx,cy,R){
+  var x=cx, y=cy, a=ddR(0,Math.PI*2), pts=[[x,y]];
+  var n=26+Math.floor(Math.random()*14);
+  for(var i=0;i<n;i++){
+    a+=ddR(-1.3,1.3);
+    var L=ddR(9,22);
+    x+=Math.cos(a)*L; y+=Math.sin(a)*L;
+    x+=(cx-x)*.05; y+=(cy-y)*.05;
+    var dx=x-cx, dy=y-cy, d=Math.sqrt(dx*dx+dy*dy);
+    if(d>R){ x=cx+dx/d*R; y=cy+dy/d*R; }
+    pts.push([x,y]);
+  }
+  ddSmooth(g,pts,{color:Math.random()<.4?DD_INK:pick(DD_PAL),w:ddR(3.6,5.6)});
+}
+function ddRandom(g,SZ,ink,acc){
+  /* 线条数量每次随机，不设固定条数 */
+  var n=1;
+  while(Math.random()<.6) n++;
+  for(var i=0;i<n;i++){
+    var c=Math.random()<.5?(Math.random()<.5?acc:pick(DD_PAL)):ink;
+    ddFlow(g,c,ddR(3.6,7.4));
+  }
+  /* 线团数量也随机 */
+  var tn=0;
+  while(Math.random()<.42) tn++;
+  for(var t=0;t<tn;t++) ddTangle(g,ddR(250,390),ddR(260,400),ddR(80,150));
+  /* 短线数量随机 */
+  var sn=0;
+  while(Math.random()<.5) sn++;
+  for(var s=0;s<sn;s++){
+    var sx=ddR(130,510), sy=ddR(140,500), a0=ddR(0,Math.PI*2), l0=ddR(24,70);
+    ddSmooth(g,[[sx,sy],[sx+Math.cos(a0)*l0*.5,sy+Math.sin(a0)*l0*.55],[sx+Math.cos(a0)*l0,sy+Math.sin(a0)*l0]],
+      {color:Math.random()<.5?ddA(acc,.95):DD_INK,w:ddR(3,4.6)});
+  }
+}
+function ddNew(){
+  var SZ=640;
+  var c=document.createElement('canvas');
+  c.width=SZ; c.height=SZ;
+  var g=c.getContext('2d');
+  g.fillStyle='#fffdf7'; g.fillRect(0,0,SZ,SZ);
+  for(var i=0;i<2400;i++){
+    g.fillStyle='rgba(120,106,80,'+(Math.random()*.045).toFixed(3)+')';
+    g.fillRect(Math.random()*SZ, Math.random()*SZ, 1.5, 1.5);
+  }
+  g.strokeStyle='rgba(150,135,105,.2)'; g.lineWidth=2;
+  g.strokeRect(15,15,SZ-30,SZ-30);
+  return {c:c,g:g,SZ:SZ};
+}
+function ddDecor(g,SZ,col){
+  ddMarks(g,SZ,col);
+}
+function makePartnerDoodle(){
+  try{
+    var o=ddNew(), g=o.g, SZ=o.SZ;
+    var col=pick(DD_PAL), col2=pick(DD_PAL);
+    var ink=Math.random()<.16?col:DD_INK;
+    ddRandom(g,SZ,ink,col);
+    ddDecor(g,SZ,col2);
+    return o.c.toDataURL('image/png');
+  }catch(e){ return ''; }
+}
+function sendThemDrawing(cid,url){
+  if(!url) return;
+  var key='i_'+uid();
+  function land(useKey){
+    try{
+      withChat(cid||S.activeChat,function(){
+        pushMsg({id:uid(),role:'them',kind:'img',draw:true,
+          key:useKey?key:'',src:useKey?'':url,
+          ts:Date.now(),sender:pickSenderFor(cid),quote:null,read:false});
+      });
+    }catch(e){}
+    markMineReadSoon(); playSound();
+  }
+  try{
+    idb.set(key,url).then(function(){ land(true); }).catch(function(){ land(false); });
+  }catch(e){ land(false); }
+}
+
+/* ---------- 绑定 ---------- */
+(function initDrawPad(){
+  if(!$('#drawPad')) return;
+  drawBindPad();
+})();
 </script>
 
 </body>

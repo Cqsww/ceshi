@@ -2460,7 +2460,7 @@ input[type="color"]::-moz-color-swatch{border:0;border-radius:9px;}
           <div class="row"><div class="lb">概率</div><input class="inp num" type="number" min="0" max="100" step="5" data-set="quoteRate" data-type="num"><span class="unit">%</span></div>
           <div class="row"><div class="lb">学我说话</div><label class="switch"><input type="checkbox" data-set="echoOn" data-type="switch"></label></div>
           <div class="row"><div class="lb">概率</div><input class="inp num" type="number" min="0" max="100" step="5" data-set="echoRate" data-type="num"><span class="unit">%</span></div>
-          <div class="row"><div class="lb">通知</div><label class="switch"><input type="checkbox" data-set="notifyOn" data-type="switch"></label></div>
+          <div class="row"><div class="lb">通知<span id="notifPerm" style="font-size:11px;color:var(--sub);margin-left:6px"></span></div><label class="switch"><input type="checkbox" data-set="notifyOn" data-type="switch"></label></div>
           <div class="row"><div class="lb">后台保活</div><label class="switch"><input type="checkbox" data-set="keepAlive" data-type="switch"></label></div>
         </div>
 
@@ -3325,6 +3325,8 @@ async function storageBoot(){
   try{ slimStoredImgs(); }catch(e){}
   /* 老存档里的音效是整段 dataURL，搬到 IndexedDB 去，别挤占主存储 */
   try{ sndMigrate().then(()=>{ sndWarm(); try{ syncBehav(); }catch(e){} }); }catch(e){}
+  /* 通知点进来带着 ?chat=&mid=：等存档就位后直达那条消息 */
+  setTimeout(function(){ try{ airsDeepLink(); }catch(e){} },240);
 }
 function adoptState(json,ts,msg){
   let next=null;
@@ -4704,6 +4706,10 @@ function refreshUnreadUI(){
   if(lp&&lp.classList.contains('on')){ try{ renderChatList(); }catch(e){} }
 }
 function pushMsg(m){
+  /* 每条消息记下自己属于哪个会话：点通知才能精确回到这条 */
+  if(!m) return;
+  if(!m.id) m.id=uid();
+  if(!m.cid) m.cid=(_pushChat||S.activeChat);
   /* 后台回复：写到它所属的聊天里，不动当前打开的聊天 */
   const cid=_pushChat||S.activeChat;
   if(cid&&cid!==S.activeChat){
@@ -6922,13 +6928,18 @@ function scheduleActive(from){
   pendingActive=(from||Date.now())+rand(lo,hi)*60000;
   S.actNext=pendingActive;
 }
-/* 补齐后台期间本该到达的消息 */
+/* 主动消息投递（离线补发已关闭）
+   只有「刚好到点」的消息才发出去；离开期间错过的那些不再补发，直接丢弃并重新排期。
+   BACKFILL_GRACE 就是允许的迟到窗口：前台每秒巡检、后台心跳都在这之内。 */
+const BACKFILL_GRACE=60000;
 function flushMissedActive(limit){
   const st=S.settings;
   if(!st.activeOn) return 0;
   const pool=cardPool();
   if(!pool.length) return 0;
   const now=Date.now();
+  /* 过点太久 = 那段时间人不在：不补发，重新排下一次 */
+  if(S.actNext && now-S.actNext>BACKFILL_GRACE){ scheduleActive(); return 0; }
   let n=0, last=null;
   while(S.actNext && S.actNext<=now && n<(limit||15)){
     const due=S.actNext;
@@ -7050,6 +7061,8 @@ function jumpToMsg(id){
   if(!node){ toast('这条消息已经找不到了'); return; }
   noBottomUntil=Date.now()+900;
   snapHold=Date.now()+1200;
+  /* 展开渲染窗口时 renderChat 可能重新上了「贴底锁」，这里必须解掉，否则刚滚到位又被拽回最底 */
+  bottomLockUntil=0;
   node.classList.add('qt-flash');
   const place=(smooth)=>{
     const t=document.querySelector('#msgList .msg[data-id="'+id+'"]');
@@ -7062,6 +7075,15 @@ function jumpToMsg(id){
   };
   place(true);
   setTimeout(()=>place(false),420);
+  /* 字体/图片晚一步撑高会把刚滚到的位置挤偏：最后再校正一次，确保真的看得见 */
+  setTimeout(function(){
+    const t=document.querySelector('#msgList .msg[data-id="'+id+'"]');
+    if(!t) return;
+    const wr2=w.getBoundingClientRect(), nr2=t.getBoundingClientRect();
+    if(nr2.top>=wr2.top+8 && nr2.bottom<=wr2.bottom-8) return;
+    bottomLockUntil=0;
+    w.scrollTop=Math.max(0,w.scrollTop+(nr2.top-wr2.top-(w.clientHeight/2-nr2.height/2)));
+  },900);
   setTimeout(()=>{ const t=document.querySelector('#msgList .msg[data-id="'+id+'"]'); if(t) t.classList.remove('qt-flash'); },1800);
 }
 
@@ -7192,15 +7214,51 @@ function notifIcon(){
 /* 点通知 → 回到这个聊天 */
 function notifTap(m){
   try{ window.focus(); }catch(e){}
-  try{ if(m&&m.cid){ openChatOf(m.cid); return; } }catch(e){}
+  try{ if(m&&m.cid){ openNotifMsg(m.cid,m.id); return; } }catch(e){}
   try{
     if(m&&m.sender){
       const c=(S.chats||[]).filter(x=>!x.group).find(x=>x.sender===m.sender);
-      if(c){ openChatOf(c.id); return; }
+      if(c){ openNotifMsg(c.id,m.id); return; }
     }
   }catch(e){}
-  try{ if(S.activeChat) openChatOf(S.activeChat); }catch(e){}
+  try{ if(S.activeChat) openNotifMsg(S.activeChat,m&&m.id); }catch(e){}
 }
+/* 点通知：打开会话，再用页面原有的 jumpToMsg 把那条消息滚到屏幕中间并高亮 */
+function openNotifMsg(cid,mid){
+  try{ if(cid) openChatOf(cid); }catch(e){}
+  /* 先把「刚进聊天就强行贴底」的锁放掉，否则跳过去会被 ResizeObserver 又拽回最底 */
+  const unlock=function(){ try{ bottomLockUntil=0; noBottomUntil=Date.now()+2000; snapHold=Date.now()+2000; }catch(e){} };
+  unlock();
+  setTimeout(function(){
+    unlock();
+    if(mid){ try{ jumpToMsg(mid); }catch(e){} }
+    else{ try{ scrollBottom(true); }catch(e){} }
+    /* 布局还会晚一步变高：持续解掉贴底锁，并在末尾再定位一次 */
+    let n=0; const iv=setInterval(unlock,180);
+    setTimeout(function(){ clearInterval(iv); unlock(); if(mid){ try{ jumpToMsg(mid); }catch(e){} } },1000);
+  },320);
+}
+/* 从安装后的通知/链接冷启动：?chat=xxx&mid=yyy 也能直达那条消息 */
+function airsDeepLink(){
+  try{
+    const q=location.search||'';
+    if(!q || q.indexOf('chat=')<0) return;
+    const sp=new URLSearchParams(q);
+    const cid=sp.get('chat'), mid=sp.get('mid')||'';
+    if(!cid) return;
+    try{ history.replaceState(null,'',location.pathname); }catch(e){}
+    openNotifMsg(cid,mid);
+  }catch(e){}
+}
+/* Service Worker 通知被点击时，会 postMessage 过来（页面已开着的情况） */
+try{
+  if(navigator.serviceWorker&&navigator.serviceWorker.addEventListener){
+    navigator.serviceWorker.addEventListener('message',function(ev){
+      const d=(ev&&ev.data)||{};
+      if(d.type==='airs-open'&&d.chat){ openNotifMsg(d.chat,d.mid||''); }
+    });
+  }
+}catch(e){}
 function notify(m){
   if(!S.settings.notifyOn) return;
   const mem=memberOf(m.sender);
@@ -7216,31 +7274,39 @@ function notify(m){
   }
   /* 每个会话一个通知位：新消息顶掉旧的那条并重新提醒，不会因为同一个 tag 把通知"吃掉" */
   const tag='airs-'+(m&&m.cid?m.cid:(S.activeChat||'main'));
-  const opt={body:body,tag:tag,renotify:true,icon:notifIcon(),badge:notifIcon(),silent:false};
+  const opt={body:body,tag:tag,renotify:true,icon:notifIcon(),badge:notifIcon(),silent:false,
+             data:{chat:(m&&m.cid)||S.activeChat||'',mid:(m&&m.id)||''}};
   let ok=false;
+  const standalone=notifStandalone();
   /* 手机浏览器（Chrome/华为/小米/QQ/微信内置）基本都在这里抛 TypeError：
      Notification() 构造器在移动端不支持，必须先有 service worker 用 showNotification */
-  if(!_nDead && 'Notification' in window && Notification.permission==='granted'){
+  if(!standalone && !_nDead && 'Notification' in window && Notification.permission==='granted'){
     try{
       const n=new Notification(title,Object.assign({timestamp:Date.now()},opt));
       n.onclick=function(){ try{ notifTap(m); }catch(e){} try{ n.close(); }catch(e){} };
       ok=true;
     }catch(e){ _nDead=true; ok=false; }
   }
+  /* 安装版刚启动时权限常常还是 default：先要一次，再走 SW 通道 */
+  try{
+    if(!ok && 'Notification' in window && Notification.permission==='default' && standalone){
+      Notification.requestPermission().then(function(p){ if(p==='granted') paintNotifPerm(); }).catch(function(){});
+    }
+  }catch(e){}
   if(!ok && ('serviceWorker' in navigator)){
     try{
-      /* 用 ready（已激活并接管页面）再发，避免拿到还在 installing 的注册时抛 InvalidStateError */
-      navigator.serviceWorker.ready.then(function(r){
-        if(!r||!r.showNotification) return;
-        r.showNotification(title,opt).then(function(){ _nSwOK=true; }).catch(function(){});
-      }).catch(function(){});
-      ok=!!_nSwOK;
+      /* 安装到桌面后页面自建通知一定弹不出来，只有 SW 能弹：
+         这里不再依赖「事先注册成功」，没有就当场补注册，注册好了立刻发 */
+      swShow(title,opt).then(function(){ _nSwOK=true; _swMissing=false; }).catch(function(){
+        if(!_nSwOK) fallbackAlert(m);
+      });
+      ok=true;
     }catch(e){}
   }
   /* 真弹不出来（移动端浏览器限制 / 没装 SW / 权限被拒）：震动 + 提示音 + 站内横幅，别让消息悄无声息 */
   if(!ok) fallbackAlert(m);
 }
-let _nDead=false, _nHinted=false, _swReg=null, _nSwOK=false;
+let _nDead=false, _nHinted=false, _swReg=null, _nSwOK=false, _swMissing=false;
 function fallbackAlert(m){
   try{ if(navigator.vibrate) navigator.vibrate([130,70,130]); }catch(e){}
   try{ playSound(); }catch(e){}
@@ -7251,8 +7317,43 @@ function fallbackAlert(m){
   }catch(e){}
   if(!_nHinted){
     _nHinted=true;
-    try{ toast('手机浏览器不允许网页弹系统通知，已用震动+站内提醒代替'); }catch(e){}
+    try{
+      if(typeof Notification!=='undefined' && Notification.permission==='denied'){
+        toast('通知被系统禁止了：手机设置 → 应用 → 通知 → Airs 打开');
+      }else if(notifStandalone() && _swMissing){
+        toast('没找到 sw.js：把它和 index.html 放同一目录才能弹系统通知');
+      }else{
+        toast('当前环境弹不出系统通知，已用震动+站内提醒代替');
+      }
+    }catch(e){}
   }
+}
+/* 发一条 SW 系统通知：没有注册就当场注册，等激活后立刻发（安装版唯一的通知通道） */
+function swShow(title,opt){
+  if(!('serviceWorker' in navigator)) return Promise.reject(new Error('no sw'));
+  const active=function(reg){
+    if(reg&&reg.active) return Promise.resolve(reg);
+    return navigator.serviceWorker.ready.catch(function(){
+      return new Promise(function(res){
+        const r=_swReg||reg; if(!r) return res(null);
+        const w=r.installing||r.waiting;
+        if(!w) return res(r);
+        w.addEventListener('statechange',function(){ if(w.state==='activated') res(r); });
+        setTimeout(function(){ res(r); },2500);
+      });
+    });
+  };
+  return navigator.serviceWorker.getRegistration().catch(function(){ return null; }).then(function(reg){
+    reg=_swReg||reg;
+    if(!reg){
+      return navigator.serviceWorker.register('sw.js',{scope:'./'}).then(function(r){ _swReg=r; return r; })
+        .catch(function(){ _swMissing=true; throw new Error('no sw file'); });
+    }
+    return reg;
+  }).then(active).then(function(reg){
+    if(!reg||!reg.showNotification) throw new Error('no reg');
+    return reg.showNotification(title,opt);
+  });
 }
 /* 如果同目录放了 sw.js，就借它走 showNotification —— 这是手机上唯一能弹真通知的网页路子 */
 (function(){
@@ -7260,7 +7361,7 @@ function fallbackAlert(m){
     if(!/^https?:/i.test(location.protocol)) return;
     if(!('serviceWorker' in navigator)) return;
     fetch('sw.js',{method:'HEAD'}).then(function(r){
-      if(!r||!r.ok) return;
+      if(!r||!r.ok){ _swMissing=true; return; }
       return navigator.serviceWorker.register('sw.js').then(function(reg){
         _swReg=reg;
         if(reg.active) return;
@@ -7271,10 +7372,34 @@ function fallbackAlert(m){
           setTimeout(res,2500);
         });
       });
-    }).catch(function(){});
-  }catch(e){}
+    }).catch(function(){ _swMissing=true; });
+  }catch(e){ _swMissing=true; }
 })();
-/* 权限还停在"询问"：用户第一次点屏幕（真手势）时就要下来，否则永远拿不到通知 */
+try{ if('serviceWorker' in navigator){ navigator.serviceWorker.ready.then(function(r){ _swReg=r; }).catch(function(){}); } }catch(e){}
+/* 安装到桌面后（standalone）通知权限不会自动给：这里在真手势里补申请，并把状态写到设置里 */
+function notifStandalone(){
+  try{ return !!(window.matchMedia&&(matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: minimal-ui)').matches))||navigator.standalone===true; }catch(e){ return false; }
+}
+function paintNotifPerm(){
+  const el=document.getElementById('notifPerm'); if(!el) return;
+  try{
+    if(!('Notification' in window)){ el.textContent='本浏览器不支持'; return; }
+    const p=Notification.permission;
+    el.textContent=p==='granted'?'已允许':(p==='denied'?'已被系统禁止':'未授权');
+  }catch(e){}
+}
+try{ setTimeout(paintNotifPerm,600); }catch(e){}
+function askNotifPerm(){
+  try{
+    if(!('Notification' in window)) return;
+    if(Notification.permission!=='default'){ paintNotifPerm(); return; }
+    Notification.requestPermission().then(function(p){
+      paintNotifPerm();
+      if(p==='granted') toast('系统通知已开启');
+      else if(p==='denied') toast('通知被禁止：手机设置 → 应用 → 通知 → Airs');
+    }).catch(function(){ paintNotifPerm(); });
+  }catch(e){}
+}
 (function(){
   let asked=false;
   function ask(){
@@ -7282,10 +7407,9 @@ function fallbackAlert(m){
     try{
       if(!('Notification' in window)) return;
       if(Notification.permission!=='default') return;
-      if(!(S.settings&&(S.settings.notifyOn||S.settings.keepAlive))) return;
-      Notification.requestPermission().then(function(p){
-        if(p==='granted') toast('系统通知已开启');
-      }).catch(function(){});
+      /* 安装版一定要问；网页版只有用户自己开了通知/保活才问 */
+      if(!(notifStandalone()||(S.settings&&(S.settings.notifyOn||S.settings.keepAlive)))) return;
+      askNotifPerm();
     }catch(e){}
   }
   document.addEventListener('pointerdown',ask,{once:true,passive:true});
@@ -7422,7 +7546,7 @@ function startKeepAliveWorker(){
     const code="setInterval(function(){postMessage(1)},1000);";
     _kaUrl=_kaUrl||URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
     _kaWorker=new Worker(_kaUrl);
-    _kaWorker.onmessage=()=>{ if(!S.settings.keepAlive) return; flushMissedActive(3); };
+    _kaWorker.onmessage=()=>{ if(!S.settings.keepAlive) return; flushMissedActive(1); };
     _kaWorker.onerror=()=>{ try{ _kaWorker.terminate(); }catch(e){} _kaWorker=null; };
   }catch(e){ _kaWorker=null; }
 }
@@ -7453,7 +7577,7 @@ function startKeepAliveWatch(){
     }catch(e){}
     try{ if(_kaCtx&&_kaCtx.state==='suspended') _kaCtx.resume(); }catch(e){}
     if(!_kaLock&&document.visibilityState==='visible') requestWakeLock();
-    flushMissedActive(2);
+    flushMissedActive(1);
   },8000);
 }
 async function toggleKeepAlive(silent){
@@ -7469,7 +7593,7 @@ async function toggleKeepAlive(silent){
   startKeepAliveAudio();
   startKeepAliveWorker();
   startKeepAliveWatch();
-  flushMissedActive(15);
+  flushMissedActive(1);
   if(!silent){
     const okNote=(window.AirsNative&&AirsNative.notify)||(('Notification' in window)&&Notification.permission==='granted');
     toast(okNote?'已开启后台保活':'已保活，但通知权限没给，可能收不到提醒');
@@ -7504,7 +7628,7 @@ function onBackToForeground(){
   if(S.settings.keepAlive){
     requestWakeLock(); startKeepAliveAudio(); startKeepAliveWorker(); startKeepAliveWatch(); nativeKeepAlive(true);
   }
-  flushMissedActive(15);
+  flushMissedActive(1);
 }
 document.addEventListener('visibilitychange',()=>{
   if(document.visibilityState==='visible') onBackToForeground();
@@ -8433,6 +8557,7 @@ function afterSetting(key){
   if(['showName','showAvatar','showTime','showRead','readText','partnerName','partnerAvatar','myName','myAvatar','groupOn'].includes(key)) renderChat();
   if(['partnerName','partnerAvatar','myName','myAvatar'].includes(key)&&currentApp==='forum') renderForum();
   if(key==='activeOn') scheduleActive();
+  if(key==='notifyOn'){ try{ paintNotifPerm(); }catch(e){} }
   if(key==='notifyOn' && S.settings.notifyOn){
     if(window.AirsNative&&AirsNative.requestNotifPermission){ try{ AirsNative.requestNotifPermission(); }catch(e){} }
     else if('Notification' in window){
@@ -9997,7 +10122,8 @@ function boot(){
   if(clockTimer) clearInterval(clockTimer);
   clockTimer=setInterval(tickClock,10000);
   if(!S.actNext) scheduleActive();
-  else flushMissedActive(10);
+  else if(Date.now()-(S.actNext||0)>BACKFILL_GRACE) scheduleActive();
+  else flushMissedActive(1);
   loadFontAsset();
   if(currentApp==='chat') renderChat();
   if(currentApp==='style') syncStyle();

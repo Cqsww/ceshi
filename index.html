@@ -553,7 +553,7 @@ input[type="color"]::-moz-color-swatch{border:0;border-radius:9px;}
 .invite .iv{font-size:14.5px;letter-spacing:.3px;margin-top:3px;}
 .invite .ist{font-size:10.5px;letter-spacing:.6px;opacity:.6;margin-top:3px;}
 .invite[data-ck-open]{cursor:pointer;-webkit-tap-highlight-color:transparent;}
-/* 分享卡片（小红书 / 抖音 / B站）：白底独立卡片，点开跳真实内容 */
+/* 分享卡片（小红书 / 抖音 / B站 / 网易云音乐）：白底独立卡片，点开跳真实内容 */
 .msg .bubble:has(.sh-card){background:transparent;box-shadow:none;padding:0;white-space:normal;}
 .sh-card{width:266px;max-width:100%;background:var(--card);color:var(--text);border-radius:16px;overflow:hidden;
   box-shadow:0 6px 20px rgba(0,0,0,.10),inset 0 0 0 1px var(--line);
@@ -5061,11 +5061,18 @@ const SHARE_PF={
   xhs:{k:'xhs',name:'小红书',color:'#ff2e4d',mark:'书'},
   douyin:{k:'douyin',name:'抖音',color:'#141414',mark:'抖'},
   bili:{k:'bili',name:'B站',color:'#fb7299',mark:'B'},
+  netease:{k:'netease',name:'网易云音乐',color:'#e60026',mark:'云'},
   web:{k:'web',name:'链接',color:'#7a7a80',mark:'链'}
 };
+/* 网易云内容不内置：梦角主动分享时从部署的 API 实时取单曲 */
+const NETEASE_API='https://ylxm.cc.cd';
+const NETEASE_LIVE={songs:[],at:0,loading:null};
+/* 梦角主动分享网易云卡片的概率（回复与主动消息各判一次） */
+const NETEASE_SHARE_RATE=10;
 function sharePfOf(u){
   let h='';
   try{ h=(new URL(u)).hostname.toLowerCase(); }catch(e){ h=String(u||'').toLowerCase(); }
+  if(/music\.163\.com|163cn\.tv/.test(h)) return SHARE_PF.netease;
   if(/xiaohongshu|xhslink/.test(h)) return SHARE_PF.xhs;
   if(/douyin|iesdouyin|amemv/.test(h)) return SHARE_PF.douyin;
   if(/bilibili|b23\.tv|hdslb/.test(h)) return SHARE_PF.bili;
@@ -5078,7 +5085,7 @@ function shareUrlOf(text){
   const m=s.match(/https?:\/\/[^\s，。、“”"'’‘）)】\]\u4e00-\u9fa5]+/i);
   if(m) u=m[0];
   else{
-    const m2=s.match(/((?:v\.douyin\.com|b23\.tv|xhslink\.com)\/[A-Za-z0-9._~\-/?=&%]+)/i);
+    const m2=s.match(/((?:v\.douyin\.com|b23\.tv|xhslink\.com|163cn\.tv|(?:y\.)?music\.163\.com)\/[A-Za-z0-9._~\-/?=&%#]+)/i);
     if(m2) u='https://'+m2[1];
   }
   if(!u){
@@ -5115,26 +5122,66 @@ function shareMeta(html){
   return out;
 }
 /* 兼容两种返回：正规网页 HTML，或阅读器给的 Markdown（Title: / Description:） */
+function shareJsonLd(html){
+  const out={};
+  const blocks=String(html||'').match(/<script[^>]*application\/ld\+json[^>]*>[\s\S]*?<\/script>/gi)||[];
+  for(let i=0;i<blocks.length;i++){
+    let body=blocks[i].replace(/^[\s\S]*?>/,'').replace(/<\/script>\s*$/i,'');
+    try{
+      let j=JSON.parse(body);
+      const list=Array.isArray(j)?j:(j['@graph']||[j]);
+      for(const it of list){
+        if(!it||typeof it!=='object') continue;
+        const ty=[].concat(it['@type']||[]).join(' ').toLowerCase();
+        if(!/video|article|posting|note|creativework|imageobject/.test(ty)&&!it.headline&&!it.name) continue;
+        if(!out.title) out.title=shareClean(it.headline||it.name||'');
+        if(!out.desc) out.desc=shareClean(it.description||'');
+        if(!out.author){
+          const au=it.author;
+          if(Array.isArray(au)) out.author=shareClean(au.map(a=>a&&(a.name||a.alternateName)).filter(Boolean).join(' / '));
+          else if(au&&typeof au==='object') out.author=shareClean(au.name||au.alternateName||'');
+          else if(typeof au==='string') out.author=shareClean(au);
+        }
+        if(!out.image){
+          let im=it.image||it.thumbnailUrl||it.thumbnail;
+          if(Array.isArray(im)) im=im[0];
+          if(im&&typeof im==='object') im=im.url||im.contentUrl||'';
+          out.image=shareCoverRaw(im||'');
+        }
+      }
+    }catch(e){}
+  }
+  return out;
+}
 function sharePageInfo(text){
   const t=String(text||'');
   if(/<meta\b|<title[^>]*>|<html/i.test(t)){
     const mt=shareMeta(t);
+    const ld=shareJsonLd(t);
     return {
-      title:shareClean(mt['og:title']||mt.__title||''),
-      cover:shareCoverRaw(mt['og:image']||''),
-      desc:shareClean(mt['og:description']||mt.description||''),
-      author:shareClean(mt.author||'')
+      title:shareClean(mt['og:title']||mt['twitter:title']||mt.__title||ld.title||''),
+      cover:shareCoverRaw(mt['og:image']||mt['og:image:secure_url']||mt['twitter:image']||ld.image||''),
+      desc:shareClean(mt['og:description']||mt['twitter:description']||mt.description||ld.desc||''),
+      author:shareClean(mt.author||mt['article:author']||ld.author||'')
     };
   }
   const ti=t.match(/^\s*Title:\s*(.+)$/mi);
   const de=t.match(/^\s*(?:Description|Abstract|摘要):\s*(.+)$/mi);
   return {title:shareClean(ti?ti[1]:''),cover:'',desc:shareClean(de?de[1]:''),author:''};
 }
-/* 网络读不到时，先从分享文案本身猜标题/作者（小红书的【标题】、抖音的【xx的作品】） */
+/* 网络读不到时，先从分享文案本身猜标题/作者（小红书【标题】、抖音【xx的作品】、网易云《歌名》） */
 function shareGuessFromText(raw){
   const s=String(raw||'').replace(/https?:\/\/\S+/g,' ').replace(/\s+/g,' ');
   let title='', author='';
-  const m=s.match(/【([\s\S]{2,80})】/);
+  /* 网易云的分享文案：分享周杰伦的单曲《晴天》 / 分享单曲《…》 */
+  const ne=s.match(/分享\s*(?:([^\s《》]{1,24}?)\s*的\s*)?(?:\s*的\s*)?(?:单曲|歌单|专辑|节目|电台|MV)?\s*《([^》]{1,80})》/i);
+  if(ne){
+    author=shareClean(ne[1]||''); title=shareClean(ne[2]||'');
+  }else{
+    const ne2=s.match(/分享\s*《([^》]{1,80})》/i);
+    if(ne2) title=shareClean(ne2[1]);
+  }
+  const m=title?null:s.match(/【([\s\S]{2,80})】/);
   if(m){
     let t=shareClean(m[1].replace(/[【】]/g,' '))
       .replace(/\s*[-–—|]\s*小红书.*$/,'')
@@ -5146,6 +5193,10 @@ function shareGuessFromText(raw){
   if(!author){
     const a2=s.match(/看看(.{2,20}?)的作品/);
     if(a2) author=shareClean(a2[1]);
+  }
+  if(!author){
+    const a3=s.match(/(?:UP主|作者|博主|发布者|分享者|@)\s*[:：]?\s*([^\s，。@#]{1,24})/i);
+    if(a3) author=shareClean(a3[1]);
   }
   return {title:title,author:author};
 }
@@ -5170,17 +5221,22 @@ function shareCoverAlt(u){
 }
 function shareCardHTML(m){
   const pf=SHARE_PF[m.pf]||SHARE_PF.web;
-  const title=shareClean(m.title)||shareClean(m.desc)||((SHARE_PF[m.pf]||SHARE_PF.web).name+'分享');
+  const title=shareClean(m.title)||shareClean(m.desc)||(pf.name+'分享');
   const desc=shareClean(m.desc);
+  const author=shareClean(m.author);
   const cover=shareCoverRaw(m.cover);
-  return `<div class="sh-card" data-share="${esc(m.id||'')}">
+  const coverAlt=cover?shareCoverAlt(cover):'';
+  return `<div class="sh-card" data-share="${esc(m.id||'')}" data-pf="${pf.k}" style="--pf:${pf.color}">
     <div class="sh-top">
       <div class="sh-main">
         <div class="sh-tt">${esc(title)}</div>
         ${desc&&desc!==title?`<div class="sh-ds">${esc(desc)}</div>`:''}
-        ${m.author?`<div class="sh-au">${esc(shareClean(m.author))}</div>`:''}
+        ${author?`<div class="sh-au">${esc(author)}</div>`:''}
       </div>
-      <div class="sh-cv"><span class="sh-ph">${pf.mark}</span>${cover?`<img src="${esc(cover)}" alt="" loading="lazy" data-fb="${esc(shareCoverAlt(cover))}" onerror="if(this.dataset.fb&&this.src!==this.dataset.fb){this.src=this.dataset.fb}else{this.remove()}">`:''}</div>
+      <div class="sh-cv" style="background:linear-gradient(135deg,${pf.color}24,${pf.color}08),var(--field)">
+        <span class="sh-ph" style="color:${pf.color}">${pf.mark}</span>
+        ${cover?`<img src="${esc(cover)}" alt="" loading="lazy" data-fb="${esc(coverAlt)}" data-orig="${esc(cover)}" onerror="if(this.dataset.fb&&this.src!==this.dataset.fb){this.src=this.dataset.fb}else if(this.dataset.orig&&this.src!==this.dataset.orig){this.src=this.dataset.orig}else{this.remove()}">`:''}
+      </div>
     </div>
     <div class="sh-foot">
       <span class="sh-pf"><i style="background:${pf.color}">${pf.mark}</i>${esc(pf.name)}</span>
@@ -5305,6 +5361,10 @@ async function shareFromBili(u,step){
     const api='https://api.bilibili.com/x/web-interface/view?'+(bv?('bvid='+bv):('aid='+aid));
     let j=await shareJson(api,6000);
     if(!j) j=await shareJsonp(api,6000);
+    if(!j){
+      const pr=await shareProxyGet(api,5500);
+      if(pr&&pr.text){ try{ j=JSON.parse(pr.text); }catch(e){} }
+    }
     if(j&&j.code===0&&j.data){
       const d=j.data;
       return {
@@ -5316,7 +5376,10 @@ async function shareFromBili(u,step){
       };
     }
     const vurl='https://www.bilibili.com/video/'+(bv||('av'+aid));
-    const p2=await shareProxyGet('https://m.bilibili.com/video/'+(bv||('av'+aid)),6000);
+    let p2=await shareProxyGet('https://m.bilibili.com/video/'+(bv||('av'+aid)),6000);
+    if(!p2||!(p2.text&&/<meta\b|<title[^>]*>/i.test(p2.text))){
+      p2=await shareProxyGet(vurl,5500);
+    }
     if(p2){
       const info=sharePageInfo(p2.text);
       return {
@@ -5390,6 +5453,122 @@ async function shareFromXhs(u,step){
   if(!/xiaohongshu\.com\/(?:explore|discovery\/item|note)\//.test(out)&&id) out='https://www.xiaohongshu.com/explore/'+id;
   return {url:out,title,cover:info.cover,author,desc:info.desc};
 }
+/* 网易云：识别歌曲 ID；歌单 / 专辑 / 电台会明确拦截，只保留单曲分享 */
+function neeIdOf(u){
+  let s=String(u||'');
+  try{ const x=new URL(s); s=x.pathname+x.search+x.hash; }catch(e){}
+  s=s.replace(/%5B/gi,'[').replace(/%5D/gi,']');
+  let kind='song';
+  if(/playlist|\/playlist|歌单/i.test(s)) kind='playlist';
+  else if(/album|\/album/i.test(s)) kind='album';
+  else if(/program|djradio|电台/i.test(s)) kind='program';
+  let id=(s.match(/[?&#]id=(\d{2,})/i)||[])[1]||'';
+  if(!id){
+    const p=s.match(/\/(song|playlist|album|program)\/(\d{2,})/i);
+    if(p){ kind=p[1].toLowerCase(); id=p[2]; }
+  }
+  return id?{kind:kind,id:id}:null;
+}
+function neeUrl(kind,id){
+  const k=(kind==='playlist'||kind==='album'||kind==='program')?kind:'song';
+  return 'https://music.163.com/'+k+'?id='+id;
+}
+function neeCover(u){
+  let s=shareCoverRaw(u);
+  if(!s) return '';
+  if(/music\.126\.net/i.test(s)&&!/[?&]param=/.test(s)) s+=(s.indexOf('?')>=0?'&':'?')+'param=200y200';
+  return s;
+}
+function neeNormSong(it){
+  const s=(it&&it.song)||it||{};
+  const id=String((it&&it.id)||s.id||'');
+  if(!id) return null;
+  const title=shareClean((it&&it.name)||s.name||'');
+  if(!title) return null;
+  const artists=(s.artists||s.ar||[]).map(a=>a&&a.name).filter(Boolean);
+  const al=s.album||s.al||{};
+  return {id:id,title:title,author:shareClean(artists.join(' / ')),
+    album:shareClean(al.name||''),cover:neeCover((it&&it.picUrl)||al.picUrl||'')};
+}
+async function loadNeteaseLive(force){
+  if(NETEASE_LIVE.loading) return NETEASE_LIVE.loading;
+  if(!force&&NETEASE_LIVE.at&&Date.now()-NETEASE_LIVE.at<10*60*1000
+     &&NETEASE_LIVE.songs.length) return NETEASE_LIVE;
+  NETEASE_LIVE.loading=(async()=>{
+    const j=await neeJson('/personalized/newsong?limit=30',6000);
+    const songs=j?((j.result||j.data||[]).map(neeNormSong).filter(Boolean)):[];
+    if(songs.length) NETEASE_LIVE.songs=songs;
+    NETEASE_LIVE.at=Date.now();
+    return NETEASE_LIVE;
+  })();
+  try{ return await NETEASE_LIVE.loading; }finally{ NETEASE_LIVE.loading=null; }
+}
+async function neeJson(path,ms){
+  const u=NETEASE_API+path;
+  for(let i=0;i<2;i++){
+    const r=i?await shareProxyGet(u,ms||6000):await shareFetchText(u,ms||6000);
+    if(r&&r.text){
+      try{ const j=JSON.parse(r.text); if(j&&typeof j==='object') return j; }catch(e){}
+    }
+  }
+  return null;
+}
+async function neeDetail(kind,id){
+  if(kind==='song'){
+    const j=await neeJson('/song/detail?ids='+encodeURIComponent(id),6000);
+    if(j&&j.songs&&j.songs[0]){
+      const s=j.songs[0], al=s.album||s.al||{};
+      const artists=((s.artists||s.ar||[]).map(a=>a&&a.name).filter(Boolean)).join(' / ');
+      return {title:shareClean(s.name||''),author:shareClean(artists),cover:neeCover(al.picUrl||''),desc:shareClean(al.name||'')};
+    }
+  }
+  return null;
+}
+async function shareFromNetease(u,step){
+  let url=u, info=neeIdOf(u);
+  if(!info&&/163cn\.tv/i.test(String(u))){
+    step('正在打开短链…');
+    const p=await shareProxyGet(u,5500);
+    if(p){
+      url=p.finalUrl||u;
+      info=neeIdOf(url)||neeIdOf(String(p.text||''));
+    }
+  }
+  if(info){
+    if(info.kind!=='song'){
+      return {url:neeUrl(info.kind,info.id),title:'',author:'',cover:'',desc:'',unsupported:info.kind};
+    }
+    step('正在读取歌曲信息…');
+    const d=await neeDetail(info.kind,info.id);
+    return {url:neeUrl(info.kind,info.id),
+      title:d?d.title:'',author:d?d.author:'',cover:d?d.cover:'',desc:d?d.desc:''};
+  }
+  step('正在打开链接…');
+  const p=await shareProxyGet(url,6000);
+  const info2=p?sharePageInfo(p.text):{title:'',cover:'',desc:'',author:''};
+  return {url:url,title:info2.title,cover:info2.cover,author:info2.author,desc:info2.desc};
+}
+/* 梦角主动分享：每次从部署的网易云 API 实时取一首单曲，不内置任何歌曲 */
+function sendThemNetease(cid){
+  const songs=NETEASE_LIVE.songs;
+  if(!songs.length){ loadNeteaseLive(true); return false; }
+  if(Date.now()-NETEASE_LIVE.at>15*60*1000) loadNeteaseLive(true);
+  const it=pick(songs);
+  if(!it) return false;
+  const url='https://music.163.com/song?id='+it.id;
+  const desc='专辑 · '+(it.album||'');
+  try{
+    withChat(cid||S.activeChat,function(){
+      pushMsg({id:uid(),role:'them',kind:'share',pf:'netease',
+        title:it.title,author:it.author,desc:desc,cover:it.cover,
+        url:url,ts:Date.now(),sender:pickSenderFor(cid),quote:null,read:false});
+    });
+  }catch(e){ return false; }
+  markMineReadSoon(); playSound(); return true;
+}
+
+/* 启动后预热一次：之后梦角主动分享直接用接口返回的真实歌曲 */
+setTimeout(function(){ try{ loadNeteaseLive(); }catch(e){} },1200);
 async function shareExtract(text,onStep){
   const step=s=>{ try{ onStep&&onStep(s); }catch(e){} };
   const u=shareUrlOf(text);
@@ -5401,6 +5580,7 @@ async function shareExtract(text,onStep){
     if(pf&&pf.k==='bili') r=await shareFromBili(u,step);
     else if(pf&&pf.k==='douyin') r=await shareFromDouyin(u,step);
     else if(pf&&pf.k==='xhs') r=await shareFromXhs(u,step);
+    else if(pf&&pf.k==='netease') r=await shareFromNetease(u,step);
     else{
       const p=await shareProxyGet(u,6000);
       const info=p?sharePageInfo(p.text):{title:'',cover:'',desc:'',author:''};
@@ -5419,12 +5599,12 @@ async function shareExtract(text,onStep){
 /* 分享面板 */
 let shDraft=null, shParseT=null, shSeq=0;
 function openShareSheet(){
-  shDraft={url:'',pf:'',title:'',author:'',desc:'',cover:'',raw:''};
+  shDraft={url:'',pf:'',title:'',author:'',desc:'',cover:'',raw:'',blocked:false};
   openSheet(`
     <div class="st">分享链接</div>
-    <textarea class="sh-inp" id="shInp" placeholder="粘贴小红书 / 抖音 / B站 的分享链接，整段分享文案也可以"></textarea>
+    <textarea class="sh-inp" id="shInp" placeholder="粘贴小红书 / 抖音 / B站 / 网易云音乐的分享链接，整段分享文案也可以"></textarea>
     <div class="sh-st"><b>预览</b><button type="button" id="shRe">重新读取</button></div>
-    <div class="sh-prev" id="shPrev"><div class="sh-hint">粘贴后会自动打开链接，读取标题、封面和作者。</div></div>
+    <div class="sh-prev" id="shPrev"><div class="sh-hint">粘贴后会自动打开链接，读取标题、封面和作者；网易云会读出歌曲、歌手和专辑封面。</div></div>
     <div class="sh-edit" id="shEdit" style="display:none">
       <input class="inp full" id="shTitle" placeholder="标题，可以自己改" maxlength="60">
       <input class="inp full" id="shAuthor" placeholder="作者（选填）" maxlength="30">
@@ -5446,13 +5626,13 @@ function openShareSheet(){
       shDraft.raw=raw;
       const u=shareUrlOf(raw);
       if(!u){
-        shDraft.url=''; shDraft.title=''; shDraft.author=''; shDraft.desc=''; shDraft.cover='';
+        shDraft.url=''; shDraft.title=''; shDraft.author=''; shDraft.desc=''; shDraft.cover=''; shDraft.blocked=false;
         $('#shPrev').innerHTML='<div class="sh-hint">还没认出链接，把整段分享文案粘进来也行。</div>';
         $('#shEdit').style.display='none';
         return;
       }
       const seq=++shSeq;
-      shDraft.url=u;
+      shDraft.url=u; shDraft.blocked=false;
       shDraft.title=''; shDraft.author=''; shDraft.desc=''; shDraft.cover='';
       shDraft.pf=(sharePfOf(u)||SHARE_PF.web).k;
       const ti0=$('#shTitle'), au0=$('#shAuthor');
@@ -5462,6 +5642,12 @@ function openShareSheet(){
       const res=await shareExtract(raw,s=>{ if(seq===shSeq) tip(s); });
       if(seq!==shSeq) return;
       if(!res){ $('#shPrev').innerHTML='<div class="sh-hint">读取失败了，可以直接发送，卡片会打开原链接。</div>'; return; }
+      if(res.unsupported){
+        shDraft.blocked=true; shDraft.url=''; shDraft.title=''; shDraft.author=''; shDraft.desc=''; shDraft.cover='';
+        $('#shPrev').innerHTML='<div class="sh-hint">目前只支持网易云单曲分享，歌单 / 专辑 / 电台链接先不支持。</div>';
+        $('#shEdit').style.display='none';
+        return;
+      }
       shDraft.url=res.url||u;
       shDraft.pf=res.pf||'';
       shDraft.title=res.title||'';
@@ -5480,6 +5666,7 @@ function openShareSheet(){
       if(e.target.closest('.sh-card')&&shDraft.url) openShareLink(shDraft.url);
     });
     $('#shSend').addEventListener('click',()=>{
+      if(shDraft.blocked){ toast('目前只支持网易云单曲链接'); return; }
       const u=shDraft.url||shareUrlOf(($inp.value||''));
       if(!u){ toast('先粘贴链接'); return; }
       const ti=$('#shTitle'), au=$('#shAuthor');
@@ -6876,6 +7063,10 @@ function doReply(cid){
     const dl=(typeof makePartnerDoodle==='function')?makePartnerDoodle():'';
     if(dl){ sendThemDrawing(cid,dl); return; }
   }
+  /* 梦角主动分享一首网易云（真实歌曲页） */
+  if(!grp && Math.random()*100 < NETEASE_SHARE_RATE){
+    if(sendThemNetease(cid)) return;
+  }
   const pool=cardPool(cid);
   if(!pool.length) return;
   /* 学你说话：偷一句我说过的话发回来，不消耗字卡 */
@@ -7089,6 +7280,10 @@ setInterval(()=>{
     if(!chAct.group && Math.random()*100<drawRate){
       const dl=(typeof makePartnerDoodle==='function')?makePartnerDoodle():'';
       if(dl){ sendThemDrawing(cid,dl); return; }
+    }
+    /* 梦角主动分享一首网易云（真实歌曲页） */
+    if(!chAct.group && Math.random()*100<NETEASE_SHARE_RATE){
+      if(sendThemNetease(cid)) return;
     }
     const c=pick(cardPool(cid));
     if(!c) return;
@@ -7426,6 +7621,7 @@ function notifBody(m){
   if(k==='checkin') return '发来一个打卡';
   if(k==='sparkInvite') return '发来一个火花邀请';
   if(k==='transfer') return '给你转账了';
+  if(k==='share') return m.title?('分享了《'+m.title+'》'):'分享了一个链接';
   return '新消息';
 }
 /* ---------- 后台保活：屏幕常亮 + 30 分钟静音音频 + 系统通知 ---------- */
@@ -7652,7 +7848,7 @@ function showBanner(m){
   a.style.backgroundImage=ava?`url("${ava}")`:'';
   a.textContent=ava?'':(name||'?').slice(0,1);
   document.getElementById('bnName').textContent=name;
-  document.getElementById('bnBody').textContent=(m.text||'').replace(/\s+/g,' ');
+  document.getElementById('bnBody').textContent=((m.text||'').trim()?m.text:notifBody(m)).replace(/\s+/g,' ');
   const bar=bn.querySelector('.bn-bar i');
   if(bar){ bar.style.animation='none'; void bar.offsetWidth; bar.style.animation='bnBar 3.6s linear forwards'; }
   bn.classList.add('show');

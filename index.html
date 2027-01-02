@@ -8325,7 +8325,7 @@ function normCardText(t){
 function dedupeCards(){
   const seen=new Set(); const keep=[]; let removed=0;
   (S.cards||[]).forEach(c=>{
-    const k=cardScopeOf(c)+'|'+normCardText(c.text); /* 内容去重，通用/专属分开算 */
+    const k=cardScopeOf(c)+'|'+String(c.group||'未分组').trim()+'|'+normCardText(c.text); /* 分组内去重，避免把不同分组的同句话合并 */
     if(seen.has(k)){ removed++; return; }
     seen.add(k); keep.push(c);
   });
@@ -8337,13 +8337,13 @@ function dedupeCards(){
 }
 function addCards(items){
   let n=0,dup=0;
-  const sigs=new Set(S.cards.filter(c=>cardScopeOf(c)===C.scope).map(c=>normCardText(c.text)));
+  const sigs=new Set(S.cards.filter(c=>cardScopeOf(c)===C.scope).map(c=>String(c.group||'未分组').trim()+'\u0001'+normCardText(c.text)));
   items.forEach(it=>{
     const t=String(it.text==null?'':it.text).trim();
     if(!t) return;
     const g=ensureGroup(it.group||'未分组');
-    const sig=normCardText(t);
-    if(sigs.has(sig)){ dup++; return; }      /* 同一栏内按内容查重，通用/专属分开算 */
+    const sig=String(g||'未分组').trim()+'\u0001'+normCardText(t);
+    if(sigs.has(sig)){ dup++; return; }      /* 同一分组内按内容查重，同句话可以留在不同分组 */
     sigs.add(sig);
     S.cards.push({id:uid(),group:g,text:t,blocked:!!it.blocked,ts:Date.now()+n,scope:C.scope});
     n++;
@@ -8471,7 +8471,7 @@ function importCardsJson(text,fallbackName,mode){
 
   const EMOJI_ONLY=/^(?:[\p{Extended_Pictographic}\uFE0F\u200D\u20E3\s]|\p{Emoji_Modifier})+$/u;
   const out=[]; const seen=new Set();
-  const add=(t,g)=>{
+  const add=(t,g,blocked)=>{
     if(t==null) return;
     const v=String(t).replace(/\r/g,'').trim();
     if(!v) return;
@@ -8479,7 +8479,7 @@ function importCardsJson(text,fallbackName,mode){
     const sig=gg+'\u0001'+v;
     if(seen.has(sig)) return;
     seen.add(sig);
-    out.push({text:v,group:gg});
+    out.push({text:v,group:gg,blocked:!!blocked});
   };
   const textOf=o=>{
     if(typeof o==='string') return o;
@@ -8489,6 +8489,21 @@ function importCardsJson(text,fallbackName,mode){
     for(const k of keys){ if(typeof o[k]==='string'&&o[k].trim()) return o[k]; }
     return '';
   };
+  const groupOf=o=>{
+    if(!o||typeof o!=='object') return '';
+    const keys=['group','groupName','group_name','category','folder','collection','listName'];
+    for(const k of keys){ if(typeof o[k]==='string'&&o[k].trim()) return o[k].trim(); }
+    return '';
+  };
+  const blockedOf=o=>!!(o&&typeof o==='object'&&(o.blocked||o.hidden||o.disabled));
+  /* 导出文件里的 groups 数组不仅列分组名，还带整组屏蔽状态 */
+  const groupMeta={};
+  if(!Array.isArray(d)&&Array.isArray(d.groups)){
+    d.groups.forEach(g=>{
+      const name=typeof g==='string'?g:String((g&&(g.name||g.groupName||g.title||g.group))||'').trim();
+      if(name) groupMeta[name]=typeof g==='string'?false:!!(g.blocked||g.hidden);
+    });
+  }
 
   /* 1) 显式分组：customReplyGroups / *Groups —— 组的 name 就是字卡分组名 */
   const covered=new Set();
@@ -8501,7 +8516,7 @@ function importCardsJson(text,fallbackName,mode){
       items.forEach(it=>{
         const t=textOf(it);
         if(!t) return;
-        add(t,name);
+        add(t,groupOf(it)||name,blockedOf(it)||!!g.blocked);
         if(typeof it==='string') covered.add(it.trim());
       });
     });
@@ -8526,13 +8541,13 @@ function importCardsJson(text,fallbackName,mode){
       if(!t) return;
       const key=String(t).trim();
       if(covered.has(key)) return;             // 分组结构里已经收到，不重复
-      let g=NAME[k]||'';
+      let g=groupOf(it)||NAME[k]||'';
       if(/^charcards$/i.test(k)){
         const ch=(it&&typeof it==='object')?(it.char||it.character||it.role||it.author||''):'';
-        g=String(ch).trim()||'角色';
+        if(!groupOf(it)) g=String(ch).trim()||'角色';
       }
       if(!g&&/emoji/i.test(k)) g='表情';
-      add(t,g);
+      add(t,g,blockedOf(it));
     });
   });
 
@@ -8557,9 +8572,19 @@ function importCardsJson(text,fallbackName,mode){
 
   if(!out.length) throw 0;
 
+  /* 导出的 JSON 里带了 scope，就回到导出时的通用/专属栏，避免导错栏后看不到分组 */
+  const targetScope=(!Array.isArray(d)&&(d.scope==='exclusive'||d.scope==='common'))?d.scope:C.scope;
+  if(targetScope!==C.scope){ C.scope=targetScope; syncCardScope(); }
+
   let n=0;
   if(mode==='replace') S.cards=S.cards.filter(c=>cardScopeOf(c)!==C.scope);
-  const sigs=new Set(S.cards.filter(c=>cardScopeOf(c)===C.scope).map(c=>normCardText(c.text)));
+  /* 先恢复分组本身，再按「分组 + 内容」去重，避免同句话跨组被合并 */
+  Object.keys(groupMeta).forEach(name=>{
+    const g=ensureGroup(name);
+    const item=groupList().find(x=>x.name===g);
+    if(item) item.blocked=!!groupMeta[name];
+  });
+  const sigs=new Set(S.cards.filter(c=>cardScopeOf(c)===C.scope).map(c=>String(c.group||'未分组').trim()+'\u0001'+normCardText(c.text)));
   out.forEach(c=>{
     const t=String(c.text||'').trim();
     if(!t) return;
@@ -8567,10 +8592,10 @@ function importCardsJson(text,fallbackName,mode){
     if(!g&&EMOJI_ONLY.test(t)&&t.length<=8) g='表情';
     if(!g) g='导入';
     g=ensureGroup(g);
-    const sig=normCardText(t);
+    const sig=String(g||'未分组').trim()+'\u0001'+normCardText(t);
     if(sigs.has(sig)) return;
     sigs.add(sig);
-    S.cards.push({id:uid(),group:g,text:t,blocked:false,ts:Date.now()+n,scope:C.scope});
+    S.cards.push({id:uid(),group:g,text:t,blocked:!!c.blocked,ts:Date.now()+n,scope:C.scope});
     n++;
   });
   save();

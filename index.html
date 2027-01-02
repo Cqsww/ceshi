@@ -508,7 +508,7 @@ input[type="color"]::-moz-color-swatch{border:0;border-radius:9px;}
 .msg.drawmsg .bubble{padding:0;background:transparent;box-shadow:none;border-radius:14px}
 .msg.drawmsg .bubble .mimg.draw{max-width:212px}
 .bubble .sticker{font-size:32px;line-height:1.15;padding:1px;}
-.msticker{display:block;max-width:100px;max-height:100px;border-radius:10px;}
+.msticker{display:block;max-width:100px;max-height:100px;min-width:64px;min-height:64px;border-radius:10px;background:var(--field);object-fit:contain;}
 .msg .bubble:has(.sticker),.msg .bubble:has(.msticker){background:transparent;box-shadow:none;padding:0;}
 /* 报备回执卡片 */
 .msg .bubble:has(.ckr){background:transparent;box-shadow:none;padding:0;white-space:normal;max-width:100%;}
@@ -787,7 +787,7 @@ input[type="color"]::-moz-color-swatch{border:0;border-radius:9px;}
 .stk-i{position:relative;border:0;background:none;border-radius:13px;height:auto;aspect-ratio:1/1;
   cursor:pointer;padding:6px;display:grid;place-items:center;}
 .stk-i:active{background:var(--field);}
-.stk-i img{max-width:100%;max-height:100%;object-fit:contain;display:block;}
+.stk-i img{width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;display:block;border-radius:11px;background:var(--field);}
 .emo-panel.editing .stk-i{padding-top:13px;}
 .emo-panel.editing .stk-i img{max-width:calc(100% - 10px);max-height:calc(100% - 15px);}
 .stk-x{position:absolute;top:0;right:0;width:15px;height:15px;line-height:15px;border-radius:50%;border:0;
@@ -3181,7 +3181,12 @@ function trimSnapshot(keep){
     });
     const ac=(S.chats||[]).find(c=>c.id===S.activeChat)||(S.chats||[])[0];
     o.messages=(ac&&ac.msgs)?ac.msgs.slice(-keep):[];
-    o.stickers=(S.stickers||[]).map(t=>t&&t.key?{id:t.id,key:t.key}:{id:t&&t.id,key:t&&t.key,src:''});
+    o.stickers=(S.stickers||[]).map(t=>{
+      const id=t&&t.id,key=t&&t.key,src=(t&&t.src)?String(t.src):'';
+      /* 有 key 的贴纸仍保留一小段 URL 作为兜底；没有 key 的（链接导入/数据库写失败）绝不能把 src 丢掉 */
+      if(key) return {id:id,key:key,src:src.length<=4096?src:''};
+      return {id:id,key:'',src:src};
+    });
     return JSON.stringify(o);
   }catch(e){ return ''; }
 }
@@ -4514,7 +4519,7 @@ function msgBody(m){
   if(k==='sparkInvite'||k==='sparkAccept') return spkCard(m);
   if(k==='img') return `<img class="mimg${m.draw?' draw':''}" ${m.key?`data-key="${m.key}"`:``} src="${m.src||''}" alt="">`;
   if(k==='video') return `<video class="mimg" ${m.key?`data-key="${m.key}"`:''} src="${m.src||''}" controls playsinline></video>`;
-  if(k==='sticker') return (m.key||m.src)?`<img class="msticker"${m.key?` data-key="${m.key}"`:''} src="${m.src||''}" alt="">`:`<div class="sticker">${esc(m.text)}</div>`;
+  if(k==='sticker'||k==='emo') return (m.key||m.src)?`<img class="msticker"${m.key?` data-key="${m.key}"`:''} src="${m.src||STK_BLANK}" alt="" referrerpolicy="no-referrer" decoding="async">`:`<div class="sticker">${esc(m.text||'')}</div>`;
   if(k==='pick'){
     const opts=m.opts||[];
     const sel=Array.isArray(m.chosenArr)?m.chosenArr:(typeof m.chosen==='number'?[m.chosen]:[]);
@@ -4713,10 +4718,7 @@ function appendMsgNode(m){
   node.classList.add('msg-in');
   if(typingEl && typingEl.parentNode===list) list.insertBefore(node,typingEl);
   else list.appendChild(node);
-  node.querySelectorAll('video[data-key],img[data-key]').forEach(async v=>{
-    if(v.getAttribute('src')) return;
-    try{ const d=await idb.get(v.dataset.key); if(d) v.src=d; }catch(e){}
-  });
+  node.querySelectorAll('video[data-key],img[data-key]').forEach(v=>{ hydrateMediaEl(v); });
   if(stick) scrollBottom(true);
 }
 function refreshMsgNode(id){
@@ -4731,20 +4733,26 @@ function refreshMsgNode(id){
   const nn=box.firstElementChild;
   if(!nn) return false;
   node.replaceWith(nn);
-  nn.querySelectorAll('video[data-key],img[data-key]').forEach(async v=>{
-    if(v.getAttribute('src')) return;
-    try{ const d=await idb.get(v.dataset.key); if(d) v.src=d; }catch(e){}
-  });
+  nn.querySelectorAll('video[data-key],img[data-key]').forEach(v=>{ hydrateMediaEl(v); });
   return true;
 }
+const STK_BLANK='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==';
+async function hydrateMediaEl(v){
+  if(!v||v.dataset.hydrating==='1') return;
+  v.dataset.hydrating='1';
+  try{
+    const key=v.dataset.key||'';
+    const t=(S.stickers||[]).find(x=>x&&x.key===key);
+    let d='';
+    if(key){ try{ d=await idb.get(key); }catch(e){} }
+    if(!d) d=(t&&t.src)||'';
+    if(!d){ const s0=v.getAttribute('src'); if(s0&&s0!==STK_BLANK) d=s0; }
+    if(d){ v.src=d; v.dataset.loaded='1'; }
+  }catch(e){}
+  delete v.dataset.hydrating;
+}
 function hydrateMedia(){
-  $$('#msgList video[data-key],#msgList img[data-key]').forEach(async v=>{
-    if(v.getAttribute('src')) return;
-    try{
-      const d=await idb.get(v.dataset.key);
-      if(d) v.src=d;
-    }catch(e){}
-  });
+  $$('#msgList video[data-key],#msgList img[data-key]').forEach(v=>{ hydrateMediaEl(v); });
 }
 let noBottomUntil=0;
 let bottomLockUntil=0, bottomLockTag=0;
@@ -4824,7 +4832,7 @@ function pushMsg(m){
       if(!Array.isArray(c.msgs)) c.msgs=[];
       const t2=c.msgs[c.msgs.length-1];
       if(t2 && (t2.kind||'')===(m.kind||'') && t2.role===m.role && t2.sender===m.sender
-         && (t2.text||'')===(m.text||'') && (t2.src||'')===(m.src||'')
+         && (t2.key||'')===(m.key||'') && (t2.text||'')===(m.text||'') && (t2.src||'')===(m.src||'')
          && Math.abs(m.ts-t2.ts)<(m.kind?220:1200)) return;
       if(m.role==='them') m.read=false;
       c.msgs.push(m);
@@ -4839,7 +4847,7 @@ function pushMsg(m){
   }
   const tail=S.messages[S.messages.length-1];
   if(tail && (tail.kind||'')===(m.kind||'') && tail.role===m.role && tail.sender===m.sender
-     && (tail.text||'')===(m.text||'') && (tail.src||'')===(m.src||'')
+     && (tail.key||'')===(m.key||'') && (tail.text||'')===(m.text||'') && (tail.src||'')===(m.src||'')
      && Math.abs(m.ts-tail.ts)<(m.kind?220:1200)) return;
   S.messages.push(m);
   if(typeof sparkChatBump==='function') sparkChatBump();
@@ -5841,14 +5849,23 @@ function stkKey(id){ return 'stk_'+id; }
 async function stkPut(id,src){ try{ await idb.set(stkKey(id),src); return true; }catch(e){ return false; } }
 async function stkSrcOf(t){
   if(!t) return '';
-  if(t.src) return t.src;
-  if(t.key){ try{ return (await idb.get(t.key))||''; }catch(e){ return ''; } }
-  return '';
+  if(t.key){ try{ const d=await idb.get(t.key); if(d) return d; }catch(e){} }
+  return t.src||'';
 }
 async function hydrateStkPanel(){
   $$('#emoPanel img[data-key]').forEach(async img=>{
-    if(img.getAttribute('src')) return;
-    try{ const d=await idb.get(img.dataset.key); if(d) img.src=d; }catch(e){}
+    if(!img||img.dataset.hydrating==='1') return;
+    img.dataset.hydrating='1';
+    try{
+      const key=img.dataset.key||'';
+      const t=stkList().find(x=>x&&x.key===key);
+      let d='';
+      try{ d=await idb.get(key); }catch(e){}
+      if(!d) d=(t&&t.src)||'';
+      if(!d){ const s0=img.getAttribute('src'); if(s0&&s0!==STK_BLANK) d=s0; }
+      if(d) img.src=d;
+    }catch(e){}
+    delete img.dataset.hydrating;
   });
 }
 async function migrateStickers(){
@@ -5857,7 +5874,12 @@ async function migrateStickers(){
     if(!t||!t.id) continue;
     if(t.src && !t.key){
       const key=stkKey(t.id);
-      if(await stkPut(t.id,t.src)){ t.key=key; delete t.src; changed=true; }
+      if(await stkPut(t.id,t.src)){
+        t.key=key;
+        /* 短 URL 留作兜底，数据库被清掉时仍能显示；大体积 data URL 不塞回快照 */
+        if(String(t.src).length>4096) delete t.src;
+        changed=true;
+      }
     }
   }
   if(changed){ try{ save(); }catch(e){} }
@@ -5893,7 +5915,7 @@ function emoPanelHTML(){
     </div>`
     + `<div class="stk-grid">`
     + `<button class="emo-add" id="emoAddStk" type="button">+</button>`
-    + newest.map(t=>`<div class="stk-i${emoSelStk.has(t.id)?' sel':''}" data-stk="${t.id}" role="button"><img${t.key?` data-key="${t.key}"`:''} src="${t.src||''}" alt="">
+    + newest.map(t=>`<div class="stk-i${emoSelStk.has(t.id)?' sel':''}" data-stk="${t.id}" role="button"><img${t.key?` data-key="${t.key}"`:''} src="${t.src||STK_BLANK}" alt="" referrerpolicy="no-referrer" decoding="async" onerror="this.dataset.broken='1'">
         <button class="stk-x" data-stkdel="${t.id}" type="button">✕</button></div>`).join('')
     + `</div>`
     + (list.length?'':'<div class="emo-blank">还没有表情包</div>')

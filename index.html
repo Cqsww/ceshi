@@ -5255,6 +5255,7 @@ function shareCardHTML(m){
 function openShareLink(url){
   const u=String(url||'').trim();
   if(!u) return;
+  if(navigator.onLine===false){ toast('网络连接已断开，请联网后再打开'); return; }
   try{
     const a=document.createElement('a');
     a.href=u; a.target='_blank'; a.rel='noopener noreferrer';
@@ -5268,6 +5269,7 @@ function openShareLink(url){
 /* 网络：先直连，再走几个公共通道；都拿不到就交给用户手写标题 */
 async function shareFetchText(u,ms){
   try{
+    if(navigator.onLine===false) return null;
     const ctl=(typeof AbortController!=='undefined')?new AbortController():null;
     const tid=setTimeout(()=>{ try{ ctl&&ctl.abort(); }catch(e){} },ms||6500);
     const r=await fetch(u,{mode:'cors',credentials:'omit',cache:'no-store',signal:ctl?ctl.signal:undefined});
@@ -5576,7 +5578,19 @@ function sendThemNetease(cid){
 }
 
 /* 启动后预热一次：之后梦角主动分享直接用接口返回的真实歌曲 */
-setTimeout(function(){ try{ loadNeteaseLive(); }catch(e){} },1200);
+/* 不再在打开网页时立刻打接口：弱网下这会同时触发直连+多个代理，拖慢首屏。
+   等页面空闲、并且确实在线时再预热；分享时也会按需加载。 */
+function warmNeteaseSoon(){
+  try{
+    if(navigator.onLine===false) return;
+    loadNeteaseLive();
+  }catch(e){}
+}
+if('requestIdleCallback' in window){
+  setTimeout(function(){ try{ requestIdleCallback(warmNeteaseSoon,{timeout:2500}); }catch(e){ setTimeout(warmNeteaseSoon,1200); } },1200);
+}else{
+  setTimeout(warmNeteaseSoon,3000);
+}
 async function shareExtract(text,onStep){
   const step=s=>{ try{ onStep&&onStep(s); }catch(e){} };
   const u=shareUrlOf(text);
@@ -7592,24 +7606,25 @@ function fallbackAlert(m){
     try{ toast('手机浏览器不允许网页弹系统通知，已用震动+站内提醒代替'); }catch(e){}
   }
 }
-/* 如果同目录放了 sw.js，就借它走 showNotification —— 这是手机上唯一能弹真通知的网页路子 */
+/* 单文件网页不再依赖 sw.js 才能打开。
+   旧版曾经注册过 sw.js；如果部署后这个文件被删掉/换成 404 页面，
+   旧 Service Worker 会继续接管页面，表现就是反复打不开、提示网络连接已中断。
+   这里不再主动注册，只清掉旧 Airs 的 sw.js 注册，避免残留缓存影响打开。 */
 (function(){
   try{
     if(!/^https?:/i.test(location.protocol)) return;
     if(!('serviceWorker' in navigator)) return;
-    fetch('sw.js',{method:'HEAD'}).then(function(r){
-      if(!r||!r.ok) return;
-      return navigator.serviceWorker.register('sw.js').then(function(reg){
-        _swReg=reg;
-        if(reg.active) return;
-        return new Promise(function(res){
-          const w=reg.installing||reg.waiting;
-          if(!w) return res();
-          w.addEventListener('statechange',function(){ if(w.state==='activated') res(); });
-          setTimeout(res,2500);
-        });
+    var wipe=function(rs){
+      (rs||[]).forEach(function(r){
+        try{
+          var u=(r.active&&r.active.scriptURL)||(r.waiting&&r.waiting.scriptURL)||(r.installing&&r.installing.scriptURL)||'';
+          if(/\/sw\.js(?:\?|$)/.test(u)) r.unregister().catch(function(){});
+        }catch(e){}
       });
-    }).catch(function(){});
+    };
+    if(navigator.serviceWorker.getRegistrations){
+      navigator.serviceWorker.getRegistrations().then(wipe).catch(function(){});
+    }
   }catch(e){}
 })();
 /* 权限还停在"询问"：用户第一次点屏幕（真手势）时就要下来，否则永远拿不到通知 */
@@ -10374,7 +10389,10 @@ function boot(){
     setTimeout(()=>{ try{ storageBoot(); }catch(e){} },260);
   }
 }
-window.addEventListener('load',()=>{
+let _siteStarted=false;
+function startSite(){
+  if(_siteStarted) return;
+  _siteStarted=true;
   /* 每一步单独兜住：以前某一步（比如渲染遇到坏数据）抛错，后面的 initForms 就不执行，
      表现就是「全站按钮都点不动」——这样拆分后再也不会连带整站失灵 */
   const step=fn=>{ try{ fn(); }catch(e){ } };
@@ -10392,7 +10410,16 @@ window.addEventListener('load',()=>{
     sp.classList.add('exit');
     setTimeout(()=>{ sp.classList.add('hide'); sp.style.display='none'; },700);
   },6000);
-});
+}
+/* 关键：以前绑在 window.load 上，只要开屏图/远程字体慢一点，整个 App 就一直不初始化，
+   手机网络下看起来就是「网站打不开」。现在 DOM 一解析完就启动，load 只当兜底。 */
+if(document.readyState==='loading'){
+  document.addEventListener('DOMContentLoaded',startSite,{once:true});
+}else{
+  setTimeout(startSite,0);
+}
+setTimeout(startSite,1500);
+window.addEventListener('load',startSite,{once:true});
 document.addEventListener('visibilitychange',()=>{
   if(document.visibilityState==='visible'){
     tickClock(); if(typeof lateTick==='function') lateTick();
